@@ -10,10 +10,10 @@ fact: arm_ms = firmware/teeter_web/teeter_web.ino: ARM_MS = (\d+)
 fact: fall_deg = firmware/teeter_web/teeter_web.ino: FALL_DEG = (\d+)(?:\.0)?f
 fact: ap = firmware/teeter_web/web_ui.ino: AP_SSID = "([^"]+)"
 fact: ap_pass = firmware/teeter_web/web_ui.ino: AP_PASS = "([^"]+)"
-fact: gains = README.md: tuned by hand \((kp [^)]+)\)
+fact: gains = docs/snap.md: tuned by hand on the page\s+\((kp [^)]+)\)
 fact: wobble = out/sim.md: wobble about their own balance point \| \d+ of \d+; ([\d.]+ deg rms)
 ---
-**What the loop does.** {{hz}} times a second the ESP32 reads the IMU. A complementary filter blends the gyro (fast, but it drifts) with the accelerometer (steady, but noisy) into one number: how far the robot leans, its pitch. The PID turns that into a motor command. The **P** term (`kp`) drives the wheels under the lean, harder the further it leans. The **D** term (`kd`) acts on how fast the lean is changing and damps the swing. The **I** term (`ki`) adds up any lean that stays, and slowly cancels it. Two more terms, on the wheel speed (`kv`) and the distance rolled (`kx`), stop it from creeping away across the floor. There is no wheel sensor, so the firmware estimates both from what it commanded the motor.
+**What the loop does.** The ESP32 reads the IMU at {{hz}}. A complementary filter blends the gyro (fast, but it drifts) with the accelerometer (steady, but noisy) into one number: how far the robot leans, its pitch. The PID turns that into a motor command. The **P** term (`kp`) drives the wheels under the lean, harder the further it leans. The **D** term (`kd`) acts on how fast the lean is changing and damps the swing. The **I** term (`ki`) adds up any lean that stays, and slowly cancels it. Two more terms, on the wheel speed (`kv`) and the distance rolled (`kx`), stop it from creeping away across the floor. There is no wheel sensor, so the firmware estimates both from what it commanded the motor.
 
 You tune all of this from a web page the robot serves over WiFi. The sketch is `teeter_web`. `teeter_balance` is the same controller with the serial monitor only; it has not run on the robot yet.
 
