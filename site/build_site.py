@@ -547,6 +547,7 @@ def main():
         body, rail = render_ref(r)
         title = f'{r["label"]}'
         (DIST / f'{r["slug"]}.html').write_text(page(r['slug'], title, r['opts'].get('lede', ''), f'Reference · {r["label"]}', body, rail))
+    (DIST / 'CNAME').write_text(SITE_URL.split('//')[1] + '\n')
     (DIST / '.nojekyll').write_text('')
     check_links()
     n = sum(1 for f in DIST.rglob('*') if f.is_file()); size = sum(f.stat().st_size for f in DIST.rglob('*') if f.is_file())
