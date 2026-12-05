@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+build/
+.pio/
+wifi_secrets.h
+rl/runs/
+rl/train.log
+rl/policies/*_v*.zip
