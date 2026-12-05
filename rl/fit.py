@@ -2,7 +2,7 @@
 
     python fit.py log1.csv [log2.csv ...]        -> ../out/fit.json (env.py then trains inside these ranges)
 
-Each log is the web page's "Download last 20 s (CSV)" (or http://tailwhip.local/log.csv) taken while the robot stands
+Each log is the web page's "Download last 20 s (CSV)" (or http://teeter.local/log.csv) taken while the robot stands
 on the PID, left alone. Its first line carries the gains it ran with. The script measures three things in the log:
 how much the pitch wobbles, how hard the motor command works, and how fast the back-and-forth is. It then runs the
 same PID, same gains, on a few thousand random simulated robots and keeps the 5 % whose three numbers come closest.

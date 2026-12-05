@@ -1,6 +1,6 @@
 """The policy against the PID, on the same simulated robots.
 
-    python evaluate.py [--policy policies/stage1.zip] [--n 60]        -> out/eval.json and a table
+    python evaluate.py [--policy policies/teeter.zip] [--n 60]        -> ../out/rl_eval.json and a table
 
 The policy runs through export_policy.forward(), the float32 arithmetic the ESP32 does. Two PIDs for comparison:
 'sim' (out/gains.json, tuned in sim.py) and 'robot' (the gains tuned by hand on the real robot, ROBOT_GAINS below).
@@ -10,7 +10,7 @@ import argparse, os, json, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from plant import Plant, SNAP, TICK, S, run_pid
-from env import Stage1Env, rand_robot, DECIM
+from env import TeeterEnv, rand_robot, DECIM
 from export_policy import weights, forward
 
 # Tuned on the robot through the web page, 2026-12-04 (kp, kd, ki, kv, kx; dz 0.005).
@@ -35,10 +35,10 @@ def table(rows):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--policy', default=os.path.join(HERE, 'policies', 'stage1.zip'))
+    ap.add_argument('--policy', default=os.path.join(HERE, 'policies', 'teeter.zip'))
     ap.add_argument('--n', type=int, default=60)
     a = ap.parse_args()
-    Ws, _ = weights(a.policy); env = Stage1Env(randomize=False); env.reset(seed=0); pl = Plant(SNAP); G = S.load_gains()
+    Ws, _ = weights(a.policy); env = TeeterEnv(randomize=False); env.reset(seed=0); pl = Plant(SNAP); G = S.load_gains()
     rng = np.random.default_rng(42); robots = [dict(S.NOM, seed=0)] + [rand_robot(rng) for _ in range(a.n - 1)]
     out = {}
     tests = (('standing still, 20 s', 0.0, (), 20.0),

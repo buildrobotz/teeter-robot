@@ -1,29 +1,31 @@
-"""Stage 1 electronics: one model -> stage1/docs/electronics.json, schematic.svg and wiring.svg, plus checks.
+"""Teeter electronics: one model -> docs/electronics.json and docs/schematic.svg, plus checks.
 
-    python stage1/docs/tools/gen_electronics.py
+    python docs/tools/gen_electronics.py
 
-Adapted from docs/tools/gen_electronics.py (the published Tailwhip). Differences: every pin of every board is in
-the model (used pins with their net, unused pins marked not connected), every physical wire has two pin ends,
-and the checks are stricter:
+Every pin of every board is in the model (used pins with their net, unused pins marked not connected), every
+physical wire has two pin ends, and the checks are strict:
 
 - every net is connected end to end by wires and on-board joins (no implied connections);
 - every wire joins two pins on the same net, and every pin a wire lands on exists on its board;
 - every net appears in the schematic, and every drawn pin carries the net the model gives it;
-- the firmware's pin numbers and constants (stage1/firmware/stage1_balance/stage1_balance.ino) match the model;
+- the firmware's pin numbers and constants (firmware/teeter_balance/teeter_balance.ino) match the model;
 - no two texts overlap in either drawing, no text leaves the canvas, and no wire in wiring.svg runs through a
   board it does not land on.
 
-Board positions in wiring.svg follow stage1/stage1.py (body frame: x forward, y left, z up, origin on the axle,
-mm). They are copied below, not imported, because stage1.py needs the CAD stack; the drawing is not to scale.
+It also draws archive/clamshell/wiring.svg: every wire on the first (clamshell) body, with board positions copied
+from archive/clamshell/clamshell.py. That drawing is kept for its checks and for reference. For the snap body, wire
+from docs/wiring_page.pdf (docs/tools/gen_wiring_page.py), which has the same wire ids.
+The wheel-sensor parts and wires (U7, U8, C4, C5, K3, R5, W28-W37) stay in the model because the firmware can
+read the sensor; the snap body has no mount for it (archive/wheel-sensor/).
 """
 import itertools, json, math, pathlib, re, sys
 from collections import defaultdict
 from xml.sax.saxutils import escape
 
 HERE = pathlib.Path(__file__).resolve().parent
-DOCS = HERE.parent                                  # stage1/docs
-STAGE1 = DOCS.parent
-INO = STAGE1 / 'firmware' / 'stage1_balance' / 'stage1_balance.ino'
+DOCS = HERE.parent                                  # docs
+REPO = DOCS.parent
+INO = REPO / 'firmware' / 'teeter_balance' / 'teeter_balance.ino'
 INK, MUTED, BG, GRID = '#1d2433', '#5b6475', '#ffffff', '#c9ced8'
 BLUE, BLUE_BG, BLUE_TX = '#2a62d0', '#eef3fd', '#1b3f8f'
 NC_COL = '#9aa3b2'
@@ -31,15 +33,15 @@ FONT = "font-family='Helvetica Neue, Helvetica, Arial, sans-serif'"
 problems = []
 
 # ============================================================================ parts
-# ref: (description for the parts table, short value). Refs follow the published Tailwhip where the part is the same.
+# ref: (description for the parts table, short value).
 PARTS = {
     'BT1': ('2 x 18650 Li-ion, unprotected, genuine high-drain, matched pair, in a 2S series holder with leads', '2S'),
     'U3':  ('2S Li-ion BMS with balancing, 10 A (e.g. HX-2S-JH20): B-, BM, B+, P-, P+', 'BMS'),
-    'J1':  ('DC 5.5 x 2.1 mm female jack, pigtail: charge input (8.4 V CC/CV charger only), tied in front of the robot-left flange', 'charge'),
+    'J1':  ('DC 5.5 x 2.1 mm female jack, pigtail: charge input (8.4 V CC/CV charger only)', 'charge'),
     'F1':  ('PTC resettable fuse, radial, 3 A hold / 6 A trip, 16 V or more (Littelfuse RUEF300, Bourns MF-R300)', '3 A'),
     'SW1': ('Power switch: Pololu 2810 mini MOSFET slide switch (3 A continuous), or a KCD11 rocker rated 3 A', ''),
     'K2':  ('JST-XH 2-pin: header on JB, housing on the pack leads. The power plug.', 'XH'),
-    'JB':  ('Junction board: perfboard 8 x 5 holes, cut to about 21 x 13 mm, on rails on the mast front, robot-right (-y) side', ''),
+    'JB':  ('Junction board: perfboard 8 x 5 holes, cut to about 21 x 13 mm, stuck to the front of the battery case', ''),
     'R1':  ('100 k 1 % 1/4 W, battery divider top (on JB)', '100k'),
     'R2':  ('33 k 1 % 1/4 W, battery divider bottom (on JB)', '33k'),
     'C2':  ('100 nF ceramic, 50 V, across R2 (on JB)', '100n'),
@@ -48,18 +50,18 @@ PARTS = {
     'R3':  ('100 k pull-down, MX1508 IN1 to - (soldered on the module)', '100k'),
     'R4':  ('100 k pull-down, MX1508 IN2 to - (soldered on the module)', '100k'),
     'U1':  ('Mini360 buck (MP2307), set to 5.0 V before it is connected: ESP32 supply', '5.0 V'),
-    'U5':  ('ESP32 DevKitC, 38-pin, ESP32-WROOM-32 (classic), on the back of the mast', ''),
-    'U6':  ('GY-521 MPU-6050 breakout, 2 mm off the front of the core on two M2.5 screws, address 0x68', ''),
-    'K1':  ('JST-XH 2-pin wire-to-wire pair: the motor plug, tied to the back of the core', 'XH'),
-    'C3':  ('100 nF ceramic, 50 V, across the motor tabs, in the pocket above the can (brush noise)', '100n'),
+    'U5':  ('ESP32 DevKitC, 38-pin, ESP32-WROOM-32 (classic), tied to its four pads on the spine', ''),
+    'U6':  ('GY-521 MPU-6050 breakout, on two pegs on the spine beside the ESP32, one zip tie, address 0x68', ''),
+    'K1':  ('JST-XH 2-pin wire-to-wire pair: the motor plug', 'XH'),
+    'C3':  ('100 nF ceramic, 50 V, across the motor tabs (brush noise)', '100n'),
     'M1':  ('Dual-shaft TT gearmotor 1:48, 3-6 V', ''),
-    # ---- milestone B: wheel sensor (leave all of these out for milestone A)
-    'U7':  ('Milestone B. TCRT5000 module (LM393 comparator, trimmer, LEDs; D0 digital out) on rails on the back of the core, its sensor removed', ''),
-    'U8':  ('Milestone B. The module\'s TCRT5000 sensor, desoldered and moved to the clip under the core, on a 60 mm 4-wire pigtail', ''),
-    'C5':  ('Milestone B. 10 nF ceramic across the module\'s detector pads (C to E): filters noise picked up on the pigtail', '10n'),
-    'K3':  ('Milestone B. JST-XH 3-pin wire-to-wire pair: the wheel-sensor plug, just above the module', 'XH'),
-    'R5':  ('Milestone B. 100 k pull-down on IR_D0, soldered across K3 pins 3 and 2 on the robot side, in heat-shrink', '100k'),
-    'C4':  ('Milestone B. 10 nF ceramic on IR_D0, beside R5 (with the module pull-up: ~0.1 ms low-pass)', '10n'),
+    # ---- optional wheel sensor (not on the snap body)
+    'U7':  ('Wheel sensor (optional). TCRT5000 module (LM393 comparator, trimmer, LEDs; D0 digital out) on rails on the back of the core, its sensor removed', ''),
+    'U8':  ('Wheel sensor (optional). The module\'s TCRT5000 sensor, desoldered and moved to the clip under the core, on a 60 mm 4-wire pigtail', ''),
+    'C5':  ('Wheel sensor (optional). 10 nF ceramic across the module\'s detector pads (C to E): filters noise picked up on the pigtail', '10n'),
+    'K3':  ('Wheel sensor (optional). JST-XH 3-pin wire-to-wire pair: the wheel-sensor plug, just above the module', 'XH'),
+    'R5':  ('Wheel sensor (optional). 100 k pull-down on IR_D0, soldered across K3 pins 3 and 2 on the robot side, in heat-shrink', '100k'),
+    'C4':  ('Wheel sensor (optional). 10 nF ceramic on IR_D0, beside R5 (with the module pull-up: ~0.1 ms low-pass)', '10n'),
 }
 MILESTONE_B = {'U7', 'U8', 'C5', 'K3', 'R5', 'C4'}
 
@@ -71,7 +73,7 @@ ROW_B = ['GND', 'IO23', 'IO22', 'TXD0', 'RXD0', 'IO21', 'GND', 'IO19', 'IO18', '
          'IO2', 'IO15', 'SD1', 'SD0', 'CLK']                     # Espressif DevKitC header J3, antenna end first
 ESP_USE = {('A', 1): ('3V3', 'U6 VCC (GY-521); (B) also the wheel sensor through the Y-lead W28'), ('A', 3): ('VSENSE', 'battery sense, ADC1_CH0, input only'),
            ('A', 9): ('M_IN1', 'MX1508 IN1'), ('A', 10): ('M_IN2', 'MX1508 IN2'),
-           ('A', 5): ('IR_D0', 'milestone B: TCRT5000 D0, input only, no internal pulls: R5 pull-down'),
+           ('A', 5): ('IR_D0', 'optional wheel sensor: TCRT5000 D0, input only, no internal pulls: R5 pull-down'),
            ('A', 14): ('GND', 'Mini360 OUT-; (B) also the wheel sensor through the Y-lead W29'), ('A', 19): ('5V', 'Mini360 OUT+ (5.0 V in)'),
            ('B', 1): ('GND', 'U6 GND (GY-521)'), ('B', 3): ('SCL', 'U6 SCL'), ('B', 6): ('SDA', 'U6 SDA')}
 ESP_NOTE = {'EN': 'reset button', 'IO0': 'BOOT button, strapping', 'IO2': 'on-board LED (firmware), strapping',
@@ -149,7 +151,7 @@ NETS = dict(NETS)
 FW = dict(PIN_M1=25, PIN_M2=26, PIN_SDA=21, PIN_SCL=22, PIN_BATT=36, PIN_LED=2, MPU=0x68, MOTOR_PWM_HZ=20000,
           MOTOR_BITS=10, V_MOTOR_MAX=6.0, LOW_BATT_MV=6400, R_TOP=100.0, R_BOT=33.0)
 FW_NET = dict(PIN_M1='M_IN1', PIN_M2='M_IN2', PIN_SDA='SDA', PIN_SCL='SCL', PIN_BATT='VSENSE', PIN_IR='IR_D0')
-FW_OPTIONAL = dict(PIN_IR=34)          # milestone B: the firmware may not define it yet
+FW_OPTIONAL = dict(PIN_IR=34)          # wheel sensor: the firmware may not define it
 
 # ============================================================================ physical wires and on-board joins
 WIRES = []
@@ -249,7 +251,7 @@ def net_of(end):
     return p[1] if p else None
 
 
-# ---------------------------------------------------------------- power budget ([D] datasheet, [E] estimate, [S] stage 1 simulation)
+# ---------------------------------------------------------------- power budget ([D] datasheet, [E] estimate, [S] sim.py)
 POWER = [
     # load, rail, typical A, peak A, source
     ('ESP32 DevKit, CPU at 240 MHz, radio off', '5 V', 0.06, 0.12, '[D] ESP32 datasheet: 30-68 mA modem-sleep at 240 MHz; [E] plus the DevKit regulator, USB bridge and LED'),
@@ -259,7 +261,7 @@ POWER = [
     ('TT motor, balancing, average |I|', 'motor', 0.44, 1.65, '[S] sim.py nominal runs: mean 0.41-0.44 A, peak 1.55-1.65 A'),
     ('TT motor, stall at 6.0 V average', 'motor', 1.5, 1.5, '[D] Adafruit 3777: 1.5 A stall, 0.16 A no load at 6 V'),
     ('TT motor, full-speed reversal (worst case, not seen in sim)', 'motor', 0, 3.0, '[E] (6 V + 6 V back-EMF) / 4 ohm, tens of ms'),
-    ('Milestone B: TCRT5000 module (IR LED, LM393, two LEDs)', '3V3', 0.02, 0.025, '[E] IR LED 10-20 mA + LM393 ~0.4 mA [D] + power and D0 LEDs ~1-2 mA each'),
+    ('Wheel sensor (optional): TCRT5000 module (IR LED, LM393, two LEDs)', '3V3', 0.02, 0.025, '[E] IR LED 10-20 mA + LM393 ~0.4 mA [D] + power and D0 LEDs ~1-2 mA each'),
 ]
 
 # ============================================================================ SVG writer with text-overlap and wire bookkeeping
@@ -360,8 +362,8 @@ sch_nets = defaultdict(int)       # schematic: net -> places drawn
 # ============================================================================ schematic.svg
 def draw_schematic():
     W, H = 1700, 1330
-    g = Svg(W, H, 'Tailwhip stage 1 schematic')
-    g.text(30, 40, 'Tailwhip stage 1: full schematic. Every pin of every board, by the name printed on the board.', 18, weight='bold')
+    g = Svg(W, H, 'Teeter schematic')
+    g.text(30, 40, 'Teeter: full schematic. Every pin of every board, by the name printed on the board.', 18, weight='bold')
     g.text(30, 64, 'Lines are connections. Every ground symbol is the same net, GND = BMS P-. Grey pins and "nc" are not connected. '
                    'Wire ids (W..) match the wire list and wiring.svg.', 12, fill=MUTED)
 
@@ -606,7 +608,7 @@ def draw_schematic():
     g.text(946, py(5) + 4, 'IR_D0', 10, fill=BLUE_TX)
     bx0, by0 = 30, 905
     box(bx0, by0, 556, 300, None, fill='none', dash='6 4')
-    g.text(bx0 + 12, by0 + 20, 'Milestone B: wheel sensor. Leave all of this out for milestone A.', 12, weight='bold')
+    g.text(bx0 + 12, by0 + 20, 'Optional wheel sensor. Not fitted on the snap body.', 12, weight='bold')
     g.text(bx0 + 12, by0 + 37, 'U8 (bare TCRT5000, clip under the core) reads the left-wheel ring; U7 (its module) on the back of the core.', 10, fill=MUTED)
     yk = {'1': 985, '2': 1015, '3': 1045}
     box(245, 965, 30, 100, None, fill='#fff'); g.text(260, 958, 'K3', 12, 'middle', 'bold')
@@ -710,7 +712,7 @@ def P(face, y, z):
     return ((BX if face == 'B' else FX)(y), ZY(z))
 
 
-# where each pin lands in the drawing: (face, y, z) in the body frame, mm. Board outlines from stage1.py (final,
+# where each pin lands in the drawing: (face, y, z) in the body frame, mm. Board outlines from clamshell.py (final,
 # 2026-11-14); pad positions on each module are drawn where they are on common versions, but they vary: go by the
 # printed names.
 ESP_ROW_Z = dict(A=102.0, B=126.0)                         # lower row = row A (3V3 ... 5V), upper = row B; board z 100..128
@@ -740,14 +742,14 @@ PHYS.update({
     ('U6', 'AD0'): ('F', 6.35, 30.5), ('U6', 'INT'): ('F', 8.9, 30.5),
     ('J1', '+'): ('F', 29.5, 114.0), ('J1', '-'): ('F', 27.5, 114.0),
     ('BT1', '+'): ('F', -34.0, 135.0), ('BT1', '-'): ('F', -36.0, 135.0), ('BT1', 'MID'): ('F', 36.0, 135.0),
-    # milestone B. The mount is the mechanical design's (stage1.py); until it lands, drawn at the core's left side by the
+    # milestone B. The mount is the mechanical design's (clamshell.py); until it lands, drawn at the core's left side by the
     # left wheel: module below the axle line, K3 between it and the GY-521.
     ('U7', 'VCC'): ('B', -3.81, 44.6), ('U7', 'GND'): ('B', -1.27, 44.6), ('U7', 'D0'): ('B', 1.27, 44.6), ('U7', 'A0'): ('B', 3.81, 44.6),
     ('U7', 'SA'): ('B', 1.2, 16.5), ('U7', 'SK'): ('B', 0.0, 16.5), ('U7', 'SC'): ('B', -1.2, 16.5), ('U7', 'SE'): ('B', -2.4, 16.5),
     ('U8', 'A'): ('B', 2.9, -16.6), ('U8', 'K'): ('B', 2.9, -19.1), ('U8', 'C'): ('B', 2.9, -21.9), ('U8', 'E'): ('B', 2.9, -24.4),
     ('K3', '1'): ('B', -4.4, 57.0), ('K3', '2'): ('B', -3.5, 57.0), ('K3', '3'): ('B', -2.6, 57.0),
 })
-BOARDS_W = {   # drawn outlines: face, y0, y1, z0, z1, fill, stroke (boxes from stage1.py; K1 drawn narrower than its 7.5 mm)
+BOARDS_W = {   # drawn outlines: face, y0, y1, z0, z1, fill, stroke (boxes from clamshell.py; K1 drawn narrower than its 7.5 mm)
     'U5': ('B', -27.5, 27.5, 100.0, 128.0, '#eef3fd', '#2a62d0'), 'U4': ('B', -27.0, -2.3, 76.5, 97.5, '#e3f2ea', '#2f7d5b'),
     'U1': ('B', 4.0, 21.2, 80.0, 91.2, '#eef3fd', '#2a62d0'), 'K1': ('B', -2.0, 2.0, 60.0, 78.0, '#ffffff', '#1d2433'),
     'U3': ('F', -25.0, 25.0, 101.0, 123.0, '#e3f2ea', '#2f7d5b'), 'SW1': ('F', 6.0, 21.2, 77.0, 92.2, '#e9ebef', '#1d2433'),
@@ -818,11 +820,11 @@ DRAW_ORDER = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W8', 'W7', 'W9', 'W10', 'W24'
 
 def draw_wiring():
     W, H = 1780, 1900
-    g = Svg(W, H, 'Tailwhip stage 1 wiring')
-    g.text(30, 40, 'Tailwhip stage 1: every wire, end to end, on the robot (not to scale)', 18, weight='bold')
+    g = Svg(W, H, 'Clamshell body wiring (archived)')
+    g.text(30, 40, 'Archived clamshell body: every wire, end to end, on the robot (not to scale)', 18, weight='bold')
     g.text(30, 64, 'The mast unfolded about its robot-right (-y) edge: BACK on the left, seen from behind; FRONT on the right, seen from the front. '
                    'A wire crossing the gap passes from one face to the other.', 12, fill=MUTED)
-    g.text(30, 82, 'Positions from stage1/stage1.py. Line colour = wire colour to use. Pins named as printed on each board; '
+    g.text(30, 82, 'Positions from archive/clamshell/clamshell.py. Line colour = wire colour to use. Pins named as printed on each board; '
                    'bold = used, grey = not connected. A hop means two wires cross without touching.', 12, fill=MUTED)
 
     def P2(face, y, z):
@@ -1051,7 +1053,7 @@ def draw_wiring():
     g.text(BX(-3.0), ZY(2.0), 'pigtail: twist A-K and C-E', 9, 'start', fill=INK)
     bxa, bxb = BX(-10.5), BX(12.6) - 150
     g.rect(bxb, ZY(58.5), bxa - bxb, ZY(-27.5) - ZY(58.5), col='#6f7787', fill='none', rx=6, sw=1.4, dash='6 4')
-    g.text(bxb + 6, ZY(-6.0), 'Milestone B: wheel sensor', 11, 'start', 'bold', fill='#4a5160')
+    g.text(bxb + 6, ZY(-6.0), 'Wheel sensor (optional)', 11, 'start', 'bold', fill='#4a5160')
     g.text(bxb + 6, ZY(-6.0) + 13, '(dashed wires; leave out for A)', 10, 'start', fill='#4a5160')
 
     # ---- legend: every wire
@@ -1065,7 +1067,7 @@ def draw_wiring():
         g.line(cx, cy - 4, cx + 26, cy - 4, col=WIRE_RGB[w['colour']], w=4.5 if w['awg'] == 22 else 3)
         g.text(cx + 34, cy, f"{w['id']}  {desc(w['a'])} -> {desc(w['b'])}", 11)
     lb = ly + 26 + per * 19 + 34
-    g.text(30, lb, 'Milestone B only (dashed): sensor cable, module lead and sensor pigtail. W28 and W29 are Y-leads sharing the 3V3 pin with W24 and the GND pin with W16.',
+    g.text(30, lb, 'Wheel sensor only (dashed): sensor cable, module lead and sensor pigtail. W28 and W29 are Y-leads sharing the 3V3 pin with W24 and the GND pin with W16.',
            12, weight='bold')
     rows = [w for w in WIRES if w['kind'] == 'wire' and w['id'] in MILESTONE_B_WIRES]
     for i, w in enumerate(rows):
@@ -1075,7 +1077,7 @@ def draw_wiring():
         g.text(cx + 34, cy, f"{w['id']}  {desc(w['a'])} -> {desc(w['b'])}", 11)
     g.text(30, lb + 24 + 4 * 19 + 6, 'Joins with no wire: C1 legs on the MX1508 + and - pads (stripe to -); R3 from IN1 to - and R4 from IN2 to - under the MX1508; '
                                      'C3 legs on the motor tabs; R1, R2, C2 and the K2 header on JB; (B) R5, C4 across K3 pins 3-2, C5 on the module C-E pads.', 11, fill=MUTED)
-    g.save(DOCS / 'wiring.svg', 'wiring.svg')
+    g.save(REPO / 'archive' / 'clamshell' / 'wiring.svg', 'wiring.svg')
     return g
 
 
@@ -1169,17 +1171,17 @@ def pinmap():
 
 
 out = dict(
-    _about='Tailwhip stage 1 electronics, generated with schematic.svg and wiring.svg by stage1/docs/tools/gen_electronics.py. '
-           'AI-generated, designed and simulated, not built: every number is [D] datasheet, [E] estimate, [C] chosen, or [S] from sim.py.',
+    _about='Teeter electronics, generated with schematic.svg by docs/tools/gen_electronics.py. '
+           'Every number is [D] datasheet, [E] estimate, [C] chosen, or [S] from sim.py.',
     parts={k: dict(description=v[0], value=v[1]) for k, v in PARTS.items()},
     pins={ref: [dict(key=k, label=lab_, net=net, note=note) for k, lab_, net, note in pins] for ref, pins in PINS.items()},
     nets=NETS,
     esp32_pins=pinmap(),
     wires=[{**{k: v for k, v in w.items() if k not in ('a', 'b')}, 'from': w['a'], 'to': w['b'], 'net': net_of(w['a'])}
            for w in WIRES],
-    firmware=dict(file=str(INO.relative_to(STAGE1.parent)), **{k: v for k, v in FW.items()}, **FW_OPTIONAL,
+    firmware=dict(file=str(INO.relative_to(REPO)), **{k: v for k, v in FW.items()}, **FW_OPTIONAL,
                   optional_present=fw_optional_present),
-    milestone_b=dict(about='Wheel sensor, added after the robot balances on the IMU alone (milestone A). Leave these out for milestone A.',
+    wheel_sensor=dict(about='Optional wheel sensor. The firmware can read it; the snap body has no mount for it (archive/wheel-sensor/).',
                      parts=sorted(MILESTONE_B), wires=sorted(MILESTONE_B_WIRES),
                      ring='16 windows on the inside of the left wheel, both edges counted: 32 edges per turn, 11.25 deg, 6.4 mm of travel',
                      top_edge_rate_hz=round(21.0 / (2 * math.pi) * 32), edge_period_ms_at_top=round(1000 / (21.0 / (2 * math.pi) * 32), 1),

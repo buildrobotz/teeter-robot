@@ -1,15 +1,16 @@
-"""Stage 1 balancer in MuJoCo: does one TT motor keep it upright with a PID loop, and does one wheel sensor hold it still?
+"""Teeter in MuJoCo: does one TT motor keep it upright with a PID loop, and does a wheel sensor hold it still?
 
-The model is generated from stage1.py's numbers (out/model.json). The motor, gearbox slop, dead zone, lag and
-tyre contact are the published Tailwhip simulator's models with the same [E] estimates. The controller is the
-firmware's, line for line: MPU-6050 accelerometer + gyro -> complementary filter -> PID at 400 Hz -> one motor.
-Two milestones, one controller:
-  A  no wheel sensor (or it is unplugged): speed comes from a model of the motor, as in the firmware. Stays up, wanders.
-  B  one TCRT5000 reading a 16-window ring on the left wheel (32 edges per turn, no direction): speed and position
-     from the edges, the sign from the motor command. The firmware detects the sensor and falls back to A by itself.
+The model is out/model.json (with out/body.stl, out/wheels.stl): the numbers of the first body, the clamshell in
+archive/clamshell/ (352 g, centre of mass 85 mm above the axle). It has not been rerun for the snap body
+(out/snap/model.json, 253 g, 81 mm); rl/plant.py uses the snap body. The motor, gearbox slop, dead zone, lag and
+tyre contact are models with [E] estimates. The controller is the firmware's, line for line: MPU-6050
+accelerometer + gyro -> complementary filter -> PID at 400 Hz -> one motor. Two cases, one controller:
+  A  no wheel sensor (Teeter as built): speed comes from a model of the motor, as in the firmware. Stays up, wanders.
+  B  an optional TCRT5000 reading a 16-window ring on the left wheel (32 edges per turn, no direction): speed and
+     position from the edges. The snap body has no mount for it (archive/wheel-sensor/).
 
   python sim.py tune [ir|imu]   random search for one gain set over randomised robots       -> out/gains.json
-  python sim.py test            all the experiments, both milestones side by side            -> out/results.json, out/sim.md, out/plot_*.png
+  python sim.py test            all the experiments, both cases side by side            -> out/results.json, out/sim.md, out/plot_*.png
   python sim.py video P [--sensor]  a clip of the nominal test run (IMU only; --sensor: with the wheel sensor) -> P (mp4)
 """
 import os, sys, json
@@ -36,7 +37,7 @@ def xml():
     m = MODEL; c = m['body_com']; I = np.array(m['body_inertia']); Iw = np.array(m['wheel_inertia'])
     sx, sz, sr, shw = m['skid']; b = m['battery']; r = m['r_wheel']; y0, y1 = m['wheel_in'], m['wheel_in'] + m['wheel_w']
     fi = lambda A: f'{A[0,0]:.6e} {A[1,1]:.6e} {A[2,2]:.6e} {A[0,1]:.6e} {A[0,2]:.6e} {A[1,2]:.6e}'
-    return f'''<mujoco model="stage1">
+    return f'''<mujoco model="teeter">
   <compiler angle="radian" meshdir="{OUT}" autolimits="true"/>
   <option timestep="{TICK / SUB}" integrator="implicitfast" cone="elliptic"/>
   <visual><global offwidth="1280" offheight="720"/><quality shadowsize="4096" offsamples="4"/>
@@ -82,14 +83,14 @@ def xml():
 </mujoco>'''
 
 class IrWheel:
-    """The firmware's IR wheel sensor (stage1_balance.ino: isrIr, updateIr, irPresent), same constants.
+    """The firmware's IR wheel sensor (teeter_balance.ino: isrIr, updateIr, irPresent), same constants.
     One TCRT5000 looks at a 16-window ring on the left wheel: 32 edges per turn, magnitude only. The ISR counts edges
     with a 1 ms lockout and keeps the last three edge times. Every control tick: speed = two edges / time across the
     last two edges (one window plus one bar, so a ring printed with uneven windows still reads right); with no new
     edge the estimate can only fall (one edge / time since the last edge) and is 0 after 250 ms. The sensor cannot
     tell direction. The published robot takes the sign of the last motor command; here it is the sign of the
     direction the wheel should be turning on the body, motor model speed minus pitch rate (Controller.SIGN; the
-    test's 'sign rule' section shows why). Detection, so milestone A needs no setting:
+    test's 'sign rule' section shows why). Detection, so case A needs no setting:
       UNKNOWN until 8 edges at a believable rate have arrived   -> the controller uses the motor model, as without one
       OK                                                        -> the controller uses the sensor
       FAILED  if more than 4 edges arrived while the gyro was calibrating (a floating input), if 10 edges in a row
@@ -145,8 +146,8 @@ class IrWheel:
         elif u < -eps: self.sign = -1.0
 
 class Controller:
-    """The firmware's filter, wheel sensor and PID (firmware/stage1_balance/stage1_balance.ino), same constants.
-    Two gain sets: 'imu' (milestone A, no sensor or sensor not trusted) and 'ir' (milestone B, sensor OK)."""
+    """The firmware's filter, wheel sensor and PID (firmware/teeter_balance/teeter_balance.ino), same constants.
+    Two gain sets: 'imu' (case A, no sensor or sensor not trusted) and 'ir' (case B, sensor OK)."""
     FILTER_TAU, ACC_GATE, V_EST_TAU = 0.5, 0.25, 0.08
     UX = 0.10            # the position term never asks for more than this (IMU only: 0.137 x 0.5 m = 0.069 at most)
     SIGN = 'pred'        # 'cmd': the published robot's rule (sign of the last command); see test, 'sign rule'
@@ -257,7 +258,7 @@ def model():
     return _M
 
 def randomised(seed, ir=False):
-    """A random robot. ir=False: no sensor fitted (milestone A). ir=True: sensor fitted, and honest about it, as the
+    """A random robot. ir=False: no sensor fitted (case A). ir=True: sensor fitted, and honest about it, as the
     published env: 10 % of robots have it unplugged or misaligned (no edges), 10 % flaky (drop 10-30 % of edges), the
     rest work; every ring has its own print errors, hysteresis and chatter. The sensor draws come from their own random
     stream, so robot k is the same robot in both modes."""
@@ -271,7 +272,7 @@ def randomised(seed, ir=False):
     p['ir'] = 'absent' if not ir else ('absent' if q < 0.1 else 'flaky' if q < 0.2 else 'ok')
     return p
 
-SENSOR = dict(ir='ok')                    # the nominal robot with its sensor plugged in (milestone B)
+SENSOR = dict(ir='ok')                    # the nominal robot with its sensor plugged in (case B)
 
 def rollout(p=None, gains=None, T=10.0, init_deg=0.0, shoves=(), trace=False, kick=None, frames=None):
     """shoves: (time s, impulse N s at battery height, + = forward). kick: dict to start lying on a crash bar.
@@ -454,7 +455,7 @@ def frac(pool, jobs):
 
 def _best_lean(a):
     """Largest release angle (deg, 2 deg steps, both directions must recover) for one robot variant, with a small
-    gain search of its own (IMU-only set) so every variant gets a fair controller. Milestone A."""
+    gain search of its own (IMU-only set) so every variant gets a fair controller. Case A."""
     p, G, n = a; rng = np.random.default_rng(7); best = 0; base = G['imu']
     for s in [base] + [sample(rng, base, 2.5) for _ in range(n)]:
         g = with_set(G, 'imu', s); ang = 0
@@ -468,7 +469,7 @@ def _best_lean(a):
 
 MODES = (('A', 'IMU only'), ('B', 'wheel sensor'))
 def rand_mode(s, mode, **kw):
-    """Robot s for a milestone: A has no sensor; B has one fitted, with the honest mix of absent and flaky sensors."""
+    """Robot s for a case: A has no sensor; B has one fitted, with the honest mix of absent and flaky sensors."""
     return dict(randomised(s, ir=(mode == 'B')), **kw)
 def nom_mode(mode, **kw):
     return dict(SENSOR if mode == 'B' else {}, **kw)
@@ -529,7 +530,7 @@ def test():
                 R['still_60']['by_sensor'] = {kind: _summ([x for j, x in zip(jobs60, st60) if j['p']['ir'] == kind]) for kind in ('ok', 'flaky', 'absent')}
                 R['still_60']['ok_at_median'] = float(np.median([x['ir_ok_at'] for x in st60 if x['ir_ok_at'] is not None]))
             if M == 'A':
-                # 6. what limits it (milestone A, as before): motor speed, battery height, torque
+                # 6. what limits it (case A, as before): motor speed, battery height, torque
                 rpms = [30, 60, 90, 120, 160, 200, 250, 300]
                 sp = pool.map(_best_lean, [(dict(w0=rpm * 2 * np.pi / 60), g, 40) for rpm in rpms])
                 res['speed'] = dict(rpm=rpms, lean=sp)
@@ -555,7 +556,7 @@ def test():
                                    params=kick_params)
             if R.get('kickup', {}).get('params'):
                 R['kickup']['nominal'] = [x['ok'] for x in pool.map(_run, [dict(p=nom_mode(M), gains=g, T=5.0, kick=dict(R['kickup']['params'], side=sd)) for sd in (1, -1)])]
-        # ---------------------------------------------------------------- sensor checks (milestone B)
+        # ---------------------------------------------------------------- sensor checks (case B)
         S = res['sensor'] = {}
         okp = lambda s, **kw: dict(randomised(s, ir=True), ir='ok', **kw)               # every sensor working
         # ring resolution: same gains, the firmware's edge constant follows the ring
@@ -690,13 +691,13 @@ def test():
     half = lambda xs, fs: max([x for x, f in zip(xs, fs) if f >= 0.9] or [0])
     stays = lambda r: 'stays up' if r['ok'] else 'FALLS at %.1f s' % r['fell_at']
     gi, gr = g['imu'], g['ir']
-    P('# Stage 1 balancer: simulation results'); P()
+    P('# Simulation results'); P()
     P('Generated by `sim.py test`. MuJoCo, 800 Hz physics, the firmware\'s filter, wheel sensor code and PID at 400 Hz. Motor and '
-      'gearbox figures are estimates until the bench measurements exist. Nothing here has run on hardware.'); P()
-    P('Two milestones, one sketch. **A: IMU only** (no wheel sensor, or it is unplugged): speed comes from a model of the motor. '
-      '**B: wheel sensor**: one TCRT5000 reading a 16-window ring on the left wheel, 32 edges per turn, no direction; the firmware '
+      'gearbox figures are estimates until the bench measurements exist. The model is the first (clamshell) body, 352 g; it has not been rerun for the snap body.'); P()
+    P('Two cases, one sketch. **A: IMU only** (no wheel sensor, as Teeter is built): speed comes from a model of the motor. '
+      '**B: optional wheel sensor** (the snap body has no mount for it): one TCRT5000 reading a 16-window ring on the left wheel, 32 edges per turn, no direction; the firmware '
       'trusts it after 8 believable edges and falls back to A by itself if it stops. Randomised robots in B have the sensor fitted '
-      'the honest way, as the published env does: 10 % unplugged or misaligned, 10 % flaky (missing 10-30 % of edges), and every ring '
+      'the honest way: 10 % unplugged or misaligned, 10 % flaky (missing 10-30 % of edges), and every ring '
       'with its own print errors, comparator hysteresis and chatter.'); P()
     P(f"Motor model no-load speed (`wnl`, measured at bring-up step 3): {g['w_noload']} rad/s at 6 V. Dead-zone compensation {g['dz']}.")
     P(); P('| Gains (u per rad, per rad/s, per m/s, per m) | kp | kd | ki | kv | kx | tc (s) |'); P('|---|---|---|---|---|---|---|')
@@ -770,7 +771,7 @@ def test():
            f"mark it as noise, so it runs as A: {stays(fl)}, sensor {['unknown', 'OK', 'FAILED'][fl['ir_status']]}, ends {cm(abs(fl['drift']))} away.")
     P(); P(f"**`wheel off`** with a working sensor plugged in: {stays(S['forced_off'])}, "
            f"{'the same run as A to the last digit' if S['forced_off_same_as_A'] else 'not identical to A (check!)'}."); P()
-    P('## What limits it (milestone A)'); P()
+    P('## What limits it (case A)'); P()
     P('| Motor no-load speed (rpm) | ' + ' | '.join(str(x) for x in rpms) + ' |'); P('|---|' + '---|' * len(rpms))
     P('| Largest lean recovered (deg) | ' + ' | '.join(str(x) for x in sp) + ' |'); P()
     P('| Centre of mass above axle (mm) | ' + ' | '.join(str(x) for x in res['height']['com_mm']) + ' |'); P('|---|' + '---|' * len(hs))
@@ -796,7 +797,7 @@ def video(path, sensor=False):
         fr = dict(r=r, out=[], every=int(round(1 / 30 / TICK)))
         rollout(SENSOR if sensor else None, g, T=20.0, init_deg=8.0, shoves=((6.0, 0.05), (12.0, -0.05)), frames=fr, trace=True)   # the nominal test run
     fps = 1 / (fr['every'] * TICK)
-    enc = os.environ.get('STAGE1_VCODEC', 'h264_videotoolbox')
+    enc = os.environ.get('TEETER_VCODEC', 'h264_videotoolbox')
     cmd = ['/opt/homebrew/bin/ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1280x720', '-r', f'{fps:.4f}',
            '-i', '-', '-r', '30', '-c:v', enc, '-b:v', '6M', '-pix_fmt', 'yuv420p', path]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)

@@ -1,21 +1,21 @@
-"""The stage 1 robot as a 400 Hz plant: MuJoCo body, wheels, TT motor, gearbox slack, IMU. One call = one firmware tick.
+"""Teeter as a 400 Hz plant: MuJoCo body, wheels, TT motor, gearbox slack, IMU. One call = one firmware tick.
 
 This is the physics of ../sim.py's rollout() (same motor, dead zone, lag, slack, tyre contact and sensor noise), cut
 loose from the PID so a learned policy can drive it, and built from any body's model.json: the snap-together body by
-default (out/snap/model.json), or the core body sim.py uses. `python plant.py` checks it against sim.py's rollout().
+default (out/snap/model.json), or the clamshell body sim.py uses (out/model.json). `python plant.py` checks it against sim.py's rollout().
 """
 import os, sys, json
 import numpy as np
 import mujoco
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STAGE1 = os.path.dirname(HERE)
-sys.path.insert(0, STAGE1)
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
 import sim as S                                    # constants, the PID (Controller), nominal and random robots
 
 TICK, SUB, V_MAX, FALL = S.TICK, S.SUB, S.V_MAX, S.FALL
-SNAP = os.path.join(STAGE1, 'out', 'snap', 'model.json')
-CORE = os.path.join(STAGE1, 'out', 'model.json')
+SNAP = os.path.join(ROOT, 'out', 'snap', 'model.json')
+CORE = os.path.join(ROOT, 'out', 'model.json')
 
 
 def xml(M):
@@ -27,7 +27,7 @@ def xml(M):
         sx, sz, sr, shw = M['skid']
         skid = (f'<geom name="skid_f" type="capsule" fromto="{sx} {-shw} {sz} {sx} {shw} {sz}" size="{sr}" friction="0.4 0.02 0.001"/>'
                 f'<geom name="skid_b" type="capsule" fromto="{-sx} {-shw} {sz} {-sx} {shw} {sz}" size="{sr}" friction="0.4 0.02 0.001"/>')
-    return f'''<mujoco model="stage1">
+    return f'''<mujoco model="teeter">
   <compiler angle="radian" autolimits="true"/>
   <option timestep="{TICK / SUB}" integrator="implicitfast" cone="elliptic"/>
   <visual><global offwidth="1280" offheight="720"/></visual>
@@ -146,7 +146,7 @@ def run_pid(plant, p, gains, T=10.0, init_deg=0.0, shoves=()):
 
 if __name__ == '__main__':
     G = S.load_gains(); core = Plant(CORE); worst = 0.0
-    print('parity with sim.rollout() on the core body (IMU only): wobble deg, drift m, saturation')
+    print('parity with sim.rollout() on the clamshell body (IMU only): wobble deg, drift m, saturation')
     for seed, deg, sh in ((0, 0.0, ()), (0, 8.0, ((3.0, 0.05), (6.0, -0.05))), (101, 5.0, ((3.0, 0.03),)), (107, -5.0, ((3.0, -0.03),))):
         p = S.NOM if seed == 0 else S.randomised(seed)
         a = S.rollout(p, G, T=8.0, init_deg=deg, shoves=sh); b = run_pid(core, p, G, T=8.0, init_deg=deg, shoves=sh)

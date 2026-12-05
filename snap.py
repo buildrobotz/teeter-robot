@@ -1,4 +1,4 @@
-"""Stage 1, snap-together body: five flat pieces in three prints and no screws, nuts or bolts.
+"""Teeter's body: five flat pieces in three prints that push together by hand, with no screws, nuts or bolts.
 
   spine      one flat plate. Its lower end lies on the right face of the gearbox; above the motor the battery case
              is strapped to one face and the ESP32 and IMU sit on the other. Printed gearbox face down.
@@ -10,17 +10,17 @@
              latches behind it with a spring arm, so the two plates are held 18.9 mm apart around the gearbox.
 
 No crash arms, no battery tray, no encoder ring or wheel sensor in this version. The motor numbers below are from
-the Adafruit 3777 drawing, not from a measured motor: check the MEASURE block against yours.
+the Adafruit 3777 drawing. They have not been measured on a motor: check the MEASURE block against yours.
 
-Run:  python snap.py   (--no-render skips the pictures). Writes out/snap/ only. Nothing here has been printed."""
+Run:  python snap.py   (--no-render skips the pictures). Writes out/snap/: print/*.stl, design.md, model.json
+(read by rl/plant.py) and render_snap.png."""
 import os, sys, json
 import numpy as np
 from manifold3d import Manifold, CrossSection
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import stage1 as S
-W = S.W
+import cadlib as W
 OUT = os.path.join(HERE, 'out', 'snap'); os.makedirs(os.path.join(OUT, 'print'), exist_ok=True)
 C, R = W.COL, W.R_WHEEL
 
@@ -45,7 +45,7 @@ CASE = (41.0, 77.5, 20.5)          # [E] battery case: width, height, thickness.
 PL_T = 2.4                         # [C] plate thickness: 12 layers at 0.2
 Y_PLAY = 0.15                      # [C] gap between each plate and its gearbox face
 PL_IN = GB_T / 2 + Y_PLAY          # 9.45  plate inner faces
-PL_OUT = PL_IN + PL_T              # 11.85 plate outer faces; the wheels start at S.WHEEL_IN = 13.0
+PL_OUT = PL_IN + PL_T              # 11.85 plate outer faces; the wheels start at W.WHEEL_IN = 13.0
 HOLES = [(-HOLE_DX / 2, HOLE_Z), (HOLE_DX / 2, HOLE_Z)]
 PEG_R, PEG_L = 1.4, 7.0            # [C] cheek pegs: 2.8 mm in a 3.0 hole, 7 mm into the gearbox
 PEG_FLAT = 2.2                     # [C] the second peg is this wide across the gearbox, so a hole spacing 0.3 mm off still goes on
@@ -64,7 +64,7 @@ BARB = 1.2                         # [C] latch height; the arm bends this far go
 BARB_L = 3.0                       # [C] latch ramp length: how far the arm stands out of the plate
 STRAPS = [(60.5, 72.5), (125.0, 137.0)]    # [C] notches in the spine edges for two straps up to 12 mm wide
 ESP_Z0 = 75.5                      # [C] ESP32 lying across the spine, z 75.5..103.5, USB forward
-ESP_X0, ESP_ZC = -S.ESP[0] / 2, ESP_Z0 + S.ESP[1] / 2
+ESP_X0, ESP_ZC = -W.ESP[0] / 2, ESP_Z0 + W.ESP[1] / 2
 WING_X = 32.0                      # [C] the spine is this wide behind the ESP32, so a fall lands on plastic, not on the board
 IMU_Z0 = 107.0                     # [C] GY-521 flat on two posts with pegs in its holes, one tie across
 IMU_HOLES = [(-7.5, IMU_Z0 + 2.5), (7.5, IMU_Z0 + 2.5)]
@@ -126,7 +126,7 @@ def cheek():
 def spine():
     """Right of the gearbox and up: battery case on the inner face (towards the motor side), ESP32 and IMU on the
     outer face. Prints inner face down; pads, posts and pegs stand on the outer face."""
-    cs = rrect(-LOW_X, LOW_X, LOW_Z0, CASE_Z0 + 4) + rrect(-SP_X, SP_X, CASE_Z0 - 2, SP_TOP) + rrect(-WING_X, WING_X, ESP_Z0 - 2.5, ESP_Z0 + S.ESP[1] + 2.5, 2.5)
+    cs = rrect(-LOW_X, LOW_X, LOW_Z0, CASE_Z0 + 4) + rrect(-SP_X, SP_X, CASE_Z0 - 2, SP_TOP) + rrect(-WING_X, WING_X, ESP_Z0 - 2.5, ESP_Z0 + W.ESP[1] + 2.5, 2.5)
     cs = motor_cuts(cs)
     for x, z in HOLES:                                               # open holes opposite the pegs: a 3 mm pin or screw can go in if wanted
         cs -= circ(x, z, HOLE_D / 2 + 0.1)
@@ -136,17 +136,17 @@ def spine():
     for zc in (ESP_ZC - 9.5, ESP_ZC + 9.5):                          # two ties along the ESP32, between its header rows
         for sl in tie_slots(ESP_X0, -ESP_X0, zc):
             cs -= sl
-    for sl in tie_slots(-S.IMU[0] / 2, S.IMU[0] / 2, IMU_TIE_Z):
+    for sl in tie_slots(-W.IMU[0] / 2, W.IMU[0] / 2, IMU_TIE_Z):
         cs -= sl
     p = W.xz_prism(cs, -PL_OUT, -PL_IN)
     feat = []
     for x0, x1 in ((ESP_X0 + 0.3, ESP_X0 + 2.5), (-ESP_X0 - 2.5, -ESP_X0 - 0.3)):      # ESP32: four corner pads, module side towards the plate
-        for z0 in (ESP_Z0 + 0.4, ESP_Z0 + S.ESP[1] - 3.4):
-            feat.append(ob(-0.2, S.ESP_GAP, x0, x1, z0, z0 + 3.0))
+        for z0 in (ESP_Z0 + 0.4, ESP_Z0 + W.ESP[1] - 3.4):
+            feat.append(ob(-0.2, W.ESP_GAP, x0, x1, z0, z0 + 3.0))
     for x, z in IMU_HOLES:                                           # IMU: post under each hole, peg through it
-        feat.append(W.ycyl(x, z, 3.0, -PL_OUT - S.IMU_POST, -PL_OUT + 0.2))
-        feat.append(W.ycyl(x, z, IMU_PEG_R, -PL_OUT - S.IMU_POST - S.IMU[2] - 0.8, -PL_OUT - S.IMU_POST + 0.2))
-    feat.append(ob(-0.2, S.IMU_POST, -2.0, 2.0, IMU_Z0 + 12.6, IMU_Z0 + 15.6))        # rest pad under the header edge
+        feat.append(W.ycyl(x, z, 3.0, -PL_OUT - W.IMU_POST, -PL_OUT + 0.2))
+        feat.append(W.ycyl(x, z, IMU_PEG_R, -PL_OUT - W.IMU_POST - W.IMU[2] - 0.8, -PL_OUT - W.IMU_POST + 0.2))
+    feat.append(ob(-0.2, W.IMU_POST, -2.0, 2.0, IMU_Z0 + 12.6, IMU_Z0 + 15.6))        # rest pad under the header edge
     return p + W.union(feat)
 
 def rung_profile():
@@ -179,8 +179,8 @@ def shelf():
     return W.box(-SHELF_X, SHELF_X, -PL_IN + 0.05, PL_IN - 0.05, z0, z1) + W.box(-SHELF_TAB, SHELF_TAB, -PL_OUT, PL_OUT, z0, z1)
 
 def rungs_flat():
-    one = S.print_pose(rung(1), [0, -90, 0])
-    return one.translate([-16, 0, 0]) + one.translate([16, 0, 0]) + S.print_pose(shelf(), [0, 0, 0]).translate([0, 32, 0])
+    one = W.print_pose(rung(1), [0, -90, 0])
+    return one.translate([-16, 0, 0]) + one.translate([16, 0, 0]) + W.print_pose(shelf(), [0, 0, 0]).translate([0, 32, 0])
 
 PRINTED = {   # name: (builder, rotation into print pose, note, pieces)
     'cheek':    (cheek, [-90, 0, 0], 'outer face down, pegs up, no supports. Print first', 1),
@@ -200,7 +200,7 @@ def motor():
     return gb, can, shaft
 
 def items():
-    It = S.It
+    It = W.It
     it = [It('spine', spine(), C['body'], 'body', material='PLA', kind='printed'),
           It('cheek', cheek(), C['body2'], 'body', material='PLA', kind='printed'),
           It('rung_0', rung(1), C['body2'], 'body', material='PLA', kind='printed'),
@@ -210,21 +210,21 @@ def items():
     it += [It('tt_gearbox', gb, C['tt'], 'body', 22.0, source='[E] dual-shaft TT gearmotor 1:48, ~29 g', kind='bought'),
            It('tt_can', can, C['can'], 'body', 7.0, source='[E]', kind='bought'),
            It('tt_shaft', shaft, C['horn'], 'wheels', 1.0, source='[E]', kind='bought')]
-    (tl, rl), (tr, rr) = S.wheels()
+    (tl, rl), (tr, rr) = W.wheels()
     it += [It('tyre_l', tl, C['tyre'], 'wheels', 10.0, source='[E] 65 mm TT wheel ~22 g', kind='bought'), It('rim_l', rl, C['rim'], 'wheels', 12.0, kind='bought'),
            It('tyre_r', tr, C['tyre'], 'wheels', 10.0, kind='bought'), It('rim_r', rr, C['rim'], 'wheels', 12.0, kind='bought')]
     cx, cz, cy = CASE; y0 = -PL_IN; z0 = CASE_Z0
-    case = W.box(-cx / 2, cx / 2, y0, y0 + cy, z0, z0 + cz) - W.box(-cx / 2 + 1.2, cx / 2 - 1.2, y0 + S.HOLDER_FLOOR, y0 + cy + 1, z0 + 4, z0 + cz - 4)
+    case = W.box(-cx / 2, cx / 2, y0, y0 + cy, z0, z0 + cz) - W.box(-cx / 2 + 1.2, cx / 2 - 1.2, y0 + W.HOLDER_FLOOR, y0 + cy + 1, z0 + 4, z0 + cz - 4)
     it += [It('battery_case', case, C['holder'], 'body', 14.0, source='[E] 2 x 18650 case, back against the spine, two straps', kind='bought'),
            It('cells', W.union([W.zcyl(x, y0 + 10.2, 9.2, z0 + 6.25, z0 + 71.25) for x in (-10.0, 10.0)]), C['cell'], 'body', 92.0, source='[E] 18650 ~46 g each', kind='bought')]
-    e0, g = ESP_X0, S.ESP_GAP
-    esp = ob(g, g + S.ESP[2], e0, -e0, ESP_Z0, ESP_Z0 + S.ESP[1])
+    e0, g = ESP_X0, W.ESP_GAP
+    esp = ob(g, g + W.ESP[2], e0, -e0, ESP_Z0, ESP_Z0 + W.ESP[1])
     esp += ob(g - 3.1, g, e0 - 0.5, e0 + 25.5, ESP_ZC - 9, ESP_ZC + 9) + ob(g - 3.0, g, -e0 - 5.6, -e0 + 0.6, ESP_ZC - 3.9, ESP_ZC + 3.9)
-    for zr in (ESP_Z0 + 1.27, ESP_Z0 + S.ESP[1] - 1.27):
-        esp += ob(g + S.ESP[2], g + S.ESP[2] + 2.5, e0 + 3.35, -e0 - 3.35, zr - 1.27, zr + 1.27) + ob(g + S.ESP[2] + 2.5, g + S.ESP[2] + 8.5, e0 + 3.35, -e0 - 3.35, zr - 0.4, zr + 0.4)
-    p = S.IMU_POST
-    imu = ob(p, p + S.IMU[2], -S.IMU[0] / 2, S.IMU[0] / 2, IMU_Z0, IMU_Z0 + S.IMU[1]) + ob(p + S.IMU[2], p + S.IMU[2] + 1.0, -2, 2, IMU_Z0 + 6, IMU_Z0 + 10)
-    imu += ob(p + S.IMU[2], p + S.IMU[2] + 8.5, -10.2, 10.2, IMU_Z0 + S.IMU[1] - 2.6, IMU_Z0 + S.IMU[1])
+    for zr in (ESP_Z0 + 1.27, ESP_Z0 + W.ESP[1] - 1.27):
+        esp += ob(g + W.ESP[2], g + W.ESP[2] + 2.5, e0 + 3.35, -e0 - 3.35, zr - 1.27, zr + 1.27) + ob(g + W.ESP[2] + 2.5, g + W.ESP[2] + 8.5, e0 + 3.35, -e0 - 3.35, zr - 0.4, zr + 0.4)
+    p = W.IMU_POST
+    imu = ob(p, p + W.IMU[2], -W.IMU[0] / 2, W.IMU[0] / 2, IMU_Z0, IMU_Z0 + W.IMU[1]) + ob(p + W.IMU[2], p + W.IMU[2] + 1.0, -2, 2, IMU_Z0 + 6, IMU_Z0 + 10)
+    imu += ob(p + W.IMU[2], p + W.IMU[2] + 8.5, -10.2, 10.2, IMU_Z0 + W.IMU[1] - 2.6, IMU_Z0 + W.IMU[1])
     it += [It('esp32', esp, C['chip'], 'body', 10.0, source='[E] spine outer face, four pads, two ties', kind='board'),
            It('imu', imu, C['pcb_blue'], 'body', 2.5, source='[E] spine outer face, two pegs, one tie', kind='board')]
     front = (0.0, -PL_IN + cy + 2.5, z0 + cz / 2)                    # the small boards ride on the front of the battery case
@@ -239,12 +239,12 @@ def mass(i):
 
 def mass_props(its):
     M = sum(mass(i) for i in its) * 1e-3
-    c = sum(mass(i) * S.com(i) for i in its) * 1e-3 / M * 1e-3
+    c = sum(mass(i) * W.com(i) for i in its) * 1e-3 / M * 1e-3
     I = np.zeros((3, 3))
     for i in its:
-        m = mass(i) * 1e-3; p = S.com(i) * 1e-3 - c
+        m = mass(i) * 1e-3; p = W.com(i) * 1e-3 - c
         if i.solid is not None:
-            lo, hi = S.bbox(i); sz = (hi - lo) * 1e-3
+            lo, hi = W.bbox(i); sz = (hi - lo) * 1e-3
             I += np.diag([m / 12 * (sz[1] ** 2 + sz[2] ** 2), m / 12 * (sz[0] ** 2 + sz[2] ** 2), m / 12 * (sz[0] ** 2 + sz[1] ** 2)])
         I += m * (p @ p * np.eye(3) - np.outer(p, p))
     return M, c, I
@@ -257,8 +257,8 @@ def analyse():
     RES = []
     def chk(name, ok, text):
         RES.append((name, 'PASS' if ok else 'FAIL', text))
-    L = ['# Stage 1, snap-together body: design check', '',
-         'Generated by `snap.py`. Not printed, not built. Motor sizes are from the Adafruit 3777 drawing [D]; the battery case, boards and masses are estimates [E].', '']
+    L = ['# Snap-together body: design check', '',
+         'Generated by `snap.py`. Masses are computed from the model; the robot has not been weighed. Motor sizes are from the Adafruit 3777 drawing [D]; the battery case, boards and masses are estimates [E].', '']
     L += ['## 1. Mass', '', '| Part | Kind | Mass (g) | Source |', '|---|---|---|---|']
     groups = {}
     for i in its:
@@ -287,13 +287,13 @@ def analyse():
           f'- The spine edges stand {xp - xb:.1f} mm further out than any board or the battery case, so with the USB cable unplugged a board does not take the hit. '
           'Catch it by hand or run it over carpet until it balances.']
     chk('Fore-aft, the spine stands proud of every board', xp - xb >= 3.0, f'spine +-{xp:.1f} mm, boards and case +-{xb:.1f} mm')
-    above = [i for i in body if S.com(i)[2] > CASE_Z0 and i.kind != 'printed']
-    m_top = sum(mass(i) for i in above) * 1e-3; z_top = sum(mass(i) * S.com(i)[2] for i in above) / (m_top * 1e3)
+    above = [i for i in body if W.com(i)[2] > CASE_Z0 and i.kind != 'printed']
+    m_top = sum(mass(i) for i in above) * 1e-3; z_top = sum(mass(i) * W.com(i)[2] for i in above) / (m_top * 1e3)
     zs = CASE_Z0 - 1.0
     wsec = 2 * LOW_X; Zs = wsec * PL_T ** 2 / 6; Fs = m_top * 9.81 * 5; sg = Fs * (z_top - zs) / Zs
     L += [f'- Sideways the spine is only {PL_T} mm thick. With 5 g sideways on the {m_top * 1e3:.0f} g above the motor (centre at z {z_top:.0f}): {Fs:.1f} N, {sg:.1f} MPa at z {zs:.0f} '
-          f'({wsec:.0f} x {PL_T} mm section), safety factor {S.S_ALONG / sg:.1f}. A hard sideways fall is not modelled.', '']
-    chk('Spine sideways, 5 g: safety factor >= 2', S.S_ALONG / sg >= 2.0, f'{S.S_ALONG / sg:.1f}')
+          f'({wsec:.0f} x {PL_T} mm section), safety factor {W.S_ALONG / sg:.1f}. A hard sideways fall is not modelled.', '']
+    chk('Spine sideways, 5 g: safety factor >= 2', W.S_ALONG / sg >= 2.0, f'{W.S_ALONG / sg:.1f}')
     # ---- clashes
     solids = [i for i in its if i.solid is not None]
     allowed = [{'tyre_l', 'rim_l'}, {'tyre_r', 'rim_r'}, {'battery_case', 'cells'}, {'imu', 'spine'}]
@@ -315,7 +315,7 @@ def analyse():
           f'(the gearbox pin sits in its {2 * NUB_R} mm hole).']
     chk('No clashes (incl. boards and battery case)', not cl, f'{len(cl)} overlapping pairs')
     chk('Pegs and pin hole clear the gearbox', vpeg < 0.05 and vface < 0.05, f'pegs {vpeg:.2f} mm3, plate {vface:.2f} mm3')
-    env = W.union([W.ycyl(0, 0, R, *sorted((s * S.WHEEL_IN, s * (S.WHEEL_IN + W.W_WHEEL))), 96) for s in (1, -1)])
+    env = W.union([W.ycyl(0, 0, R, *sorted((s * W.WHEEL_IN, s * (W.WHEEL_IN + W.W_WHEEL))), 96) for s in (1, -1)])
     gaps = sorted(((i.name, i.solid.min_gap(env, 10.0)) for i in solids if i.group == 'body'), key=lambda kv: kv[1])
     L += ['- **Wheels through a full turn** (inner faces 13.0 mm from the centre): nearest parts ' + ', '.join(f'{n} {g:.2f} mm' for n, g in gaps[:4]) + '.']
     chk('Wheel sweep clearance >= 1.0 mm', gaps[0][1] >= 1.0, f'{gaps[0][0]} {gaps[0][1]:.2f} mm')
@@ -323,7 +323,7 @@ def analyse():
     rg = min(byname['rung_0'].solid.min_gap(mot, 10.0), byname['rung_1'].solid.min_gap(mot, 10.0))
     L += [f'- **Rungs to the motor**: {rg:.2f} mm. **Can band in the plate windows**: band {BAND[0]} mm wide in a {2 * WIN[0]} mm window.']
     chk('Rungs clear the gearbox and can by >= 1 mm', rg >= 1.0, f'{rg:.2f} mm')
-    g = S.ESP_GAP
+    g = W.ESP_GAP
     others = W.union([i.solid for i in solids if i.group == 'body' and i.name != 'esp32'])
     usb = ob(g - 1.5 - 4.0, g - 1.5 + 4.0, -ESP_X0 + 0.7, -ESP_X0 + 31, ESP_ZC - 5.5, ESP_ZC + 5.5)
     d = usb.min_gap(others, 10.0)
@@ -332,7 +332,7 @@ def analyse():
     # ---- the snap joints
     Lb = ARM_L + PL_T + 0.2                                           # arm root to latch face
     strain = 1.5 * ARM_H * BARB / Lb ** 2
-    force = 3 * S.E_PLA * (RUNG_T * ARM_H ** 3 / 12) * BARB / Lb ** 3
+    force = 3 * W.E_PLA * (RUNG_T * ARM_H ** 3 / 12) * BARB / Lb ** 3
     hold = BARB - 2 * SLOT_PLAY                                       # worst case: tab hard against the far side of the slot
     xplay = 2 * SLOT_PLAY + (HOLE_D / 2 - PEG_R)                      # spine to shelf, shelf to cheek, cheek peg in its hole
     tongue = TAB_H - ARM_H - ARM_GAP
@@ -340,9 +340,9 @@ def analyse():
           f'Pushing it through the slot bends the arm {BARB} mm: {strain * 100:.1f} % strain at the root (PLA takes about 2 %), {force:.1f} N per arm. '
           f'The arm bends in the plane of its layers. Once through, the latch overlaps the plate by at least {hold:.2f} mm. To take it apart, squeeze the arm tip towards the tongue.',
           f'- **Between the plates** the rungs are {2 * PL_IN:.1f} mm long, the gearbox {GB_T} mm [D]: {2 * Y_PLAY:.1f} mm of play, so a gearbox up to {2 * PL_IN:.1f} mm fits. The plates can '
-          f'slide {0.2:.1f} mm on the rungs, which leaves at least {S.WHEEL_IN - PL_OUT - 0.2:.2f} mm to a wheel.',
+          f'slide {0.2:.1f} mm on the rungs, which leaves at least {W.WHEEL_IN - PL_OUT - 0.2:.2f} mm to a wheel.',
           f'- **Motor**: held in x and z by the two cheek pegs, {PEG_L} mm into the holes, and in y by the two plates. Motor stall torque 0.08 N m over the {HOLE_DX} mm between the pegs is '
-          f'{0.08 / (HOLE_DX * 1e-3):.1f} N per peg; a {2 * PEG_R} mm peg sheared across its layers holds about {np.pi * PEG_R ** 2 * S.S_ACROSS:.0f} N.',
+          f'{0.08 / (HOLE_DX * 1e-3):.1f} N per peg; a {2 * PEG_R} mm peg sheared across its layers holds about {np.pi * PEG_R ** 2 * W.S_ACROSS:.0f} N.',
           f'- **Spine on the motor, fore-aft**: the rungs alone could lean like a parallelogram, so the shelf does this job: its {2 * SHELF_TAB:.0f} mm tabs sit in a slot in the spine and a notch in the '
           f'cheek with {SLOT_PLAY} mm each side. Worst-case play between spine and motor: +-{xplay:.2f} mm. Up-down the rungs\' {LEDGE - RUNG_Z0:.1f} mm shoulders do it.',
           f'- **Battery case**: stands on the shelf, the rungs and the cheek (z {LEDGE}), back against the spine, two straps round case and spine in the edge notches '
@@ -351,7 +351,7 @@ def analyse():
     chk('Snap arm strain <= 2 %', strain <= 0.02, f'{strain * 100:.1f} %')
     chk('Spine located fore-aft on the motor within 0.5 mm', xplay <= 0.5, f'+-{xplay:.2f} mm')
     chk('Latch overlap >= 0.5 mm and room to bend', hold >= 0.5 and ARM_GAP >= BARB + 0.5, f'overlap {hold:.2f} mm, gap {ARM_GAP} mm for {BARB} mm')
-    chk('Peg shear: safety factor >= 5 at stall', np.pi * PEG_R ** 2 * S.S_ACROSS / (0.08 / (HOLE_DX * 1e-3)) >= 5, f'{np.pi * PEG_R ** 2 * S.S_ACROSS / (0.08 / (HOLE_DX * 1e-3)):.0f}')
+    chk('Peg shear: safety factor >= 5 at stall', np.pi * PEG_R ** 2 * W.S_ACROSS / (0.08 / (HOLE_DX * 1e-3)) >= 5, f'{np.pi * PEG_R ** 2 * W.S_ACROSS / (0.08 / (HOLE_DX * 1e-3)):.0f}')
     ok_fit = True; fit_txt = []
     for nm, pl in (('cheek', byname['cheek'].solid), ('spine', byname['spine'].solid)):
         for k in ('rung_0', 'rung_1', 'shelf'):
@@ -361,13 +361,13 @@ def analyse():
     L += ['## 6. Printed parts', '', '| Part | Size in print pose x, y, z (mm) | Mass (g) | Orientation | Pieces |', '|---|---|---|---|---|']
     notes = []
     for n, (fn, rot, note, want) in PRINTED.items():
-        m = fn(); p = S.print_pose(m, rot)
+        m = fn(); p = W.print_pose(m, rot)
         v = W.mesh_np(p)[0]; sz = v.max(0) - v.min(0)
         ok = str(p.status()).endswith('NoError'); pieces = len(p.decompose())
         fits = sz[0] <= 246 and sz[1] <= 246
         L += [f'| {n} | {sz[0]:.0f} x {sz[1]:.0f} x {sz[2]:.1f} | {m.volume() / 1000 * W.PLA * FILL:.1f} | {note} | {pieces} |']
         path = os.path.join(OUT, 'print', n + '.stl'); W.to_stl(p, path, strict=True)
-        deg, bad = W.stl_faults(path); cant = S.cantilevers(p); oh = S.overhangs(p, min_area=0.3)
+        deg, bad = W.stl_faults(path); cant = W.cantilevers(p); oh = W.overhangs(p, min_area=0.3)
         chk(f'{n}: valid, on the bed, fits', ok and pieces == want and abs(v[:, 2].min()) < 1e-6 and fits, f'{pieces} piece(s), {sz[0]:.0f} x {sz[1]:.0f} x {sz[2]:.1f} mm')
         chk(f'{n}: STL file closed, no zero-area or reversed faces', deg == 0 and bad == 0, f'{deg} zero-area, {bad} bad edges')
         chk(f'{n}: no floating cantilever (slicer rule)', not cant, 'none' if not cant else f'{len(cant)} region(s)')
@@ -380,9 +380,9 @@ def analyse():
           '## 8. Summary', '', '| Check | Result | Detail |', '|---|---|---|'] + [f'| {a} | {b} | {c} |' for a, b, c in RES] + ['']
     L = L[:4] + [f'**{sum(r[1] == "PASS" for r in RES)} PASS, {sum(r[1] == "FAIL" for r in RES)} FAIL** (table in section 8).', ''] + L[4:]
     open(os.path.join(OUT, 'design.md'), 'w').write('\n'.join(L))
-    imu = S.com(byname['imu']) * 1e-3; cc = S.com(byname['battery_case']) * 1e-3
+    imu = W.com(byname['imu']) * 1e-3; cc = W.com(byname['battery_case']) * 1e-3
     json.dump(dict(body_mass=Mb, body_com=list(cb), body_inertia=Ib.tolist(), wheel_mass=Mw, wheel_inertia=Iw.tolist(), r_wheel=R * 1e-3,
-                   wheel_in=S.WHEEL_IN * 1e-3, wheel_w=W.W_WHEEL * 1e-3, imu=list(imu),
+                   wheel_in=W.WHEEL_IN * 1e-3, wheel_w=W.W_WHEEL * 1e-3, imu=list(imu),
                    battery=[float(cc[0]), float(cc[1]), float(cc[2]), CASE[0] / 2e3, CASE[2] / 2e3, CASE[1] / 2e3], rest_deg=90.0),
               open(os.path.join(OUT, 'model.json'), 'w'), indent=1)
     print('\n'.join(L))
@@ -421,7 +421,7 @@ def renders(its):
     bed = W.box(-128, 128, -128, 128, 0.5, 2.0); pr = [(RP.It('bed', None, (0.80, 0.82, 0.85)), bed)]
     for n, (dx, dy, rz) in (('spine', (-40, 0, 0)), ('cheek', (45, 40, 0)), ('rungs_shelf', (50, -55, 0))):
         fn, rot, _, _ = PRINTED[n]
-        pr.append((RP.It(n, None, C['body'] if n == 'spine' else C['body2']), S.print_pose(fn(), rot).rotate([0, 0, rz]).translate([dx, dy, 2.0])))
+        pr.append((RP.It(n, None, C['body'] if n == 'spine' else C['body2']), W.print_pose(fn(), rot).rotate([0, 0, rz]).translate([dx, dy, 2.0])))
     cam = (150, -230, 230)
     img = RP.render(pr, {'h': (cam, RP.look(cam, (0, 0, 5)), 44)}, size=(1100, 900))['h']
     tiles.append(RP.label(img, 'As printed: spine, cheek (pegs up), two rungs and the shelf', sz=22))

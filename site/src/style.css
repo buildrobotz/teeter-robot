@@ -1,4 +1,4 @@
-/* Tailwhip project site (structure from the Ouro site). Look: a sanded plywood bench, orange body, teal tail. */
+/* Robot guide site (structure from the Ouro site). Look: a sanded plywood bench, orange body. */
 :root{
   --mat:#efe6d8; --mat-line:#dccfbb; --surface:#f8f4ec; --raised:#ffffff; --ink:#221c14; --muted:#6e604c;
   --link-a:#c2410c; --link-b:#0e8a8a; --rubber:#1d1a16; --latch:#c8283c; --ok:#1f8a5b; --warn:#a86a00; --rule:#d6c8b2;
@@ -148,7 +148,7 @@ details.ref[open]>summary{border-bottom:1px solid var(--rule)}
 details.ref>*:not(summary){margin-left:16px;margin-right:16px}
 details.ref>.tablewrap{margin-left:0;margin-right:0;border-left:0;border-right:0;border-radius:0}
 
-/* Tailwhip additions */
+/* additions */
 .videos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .videos figure{margin:0;display:flex;flex-direction:column;gap:6px}
 .videos video{width:100%;display:block;border:1px solid var(--rule);border-radius:6px;background:#000;aspect-ratio:16/9}
@@ -159,7 +159,7 @@ details.ref>.tablewrap{margin-left:0;margin-right:0;border-left:0;border-right:0
 .steps>li{counter-increment:s;position:relative;padding:12px 16px 12px 56px;border:1px solid var(--rule);border-radius:6px;background:var(--raised);margin:10px 0}
 .steps>li::before{content:counter(s);position:absolute;left:14px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--link-b);color:#fff;font-family:var(--mono);font-size:.85rem;display:grid;place-items:center}
 @media (max-width:760px){.videos{grid-template-columns:1fr}}
-/* reference pages of a stage guide: a row of links back to the guide and between them */
+/* reference pages: a row of links between them */
 .subnav{gap:6px 18px;margin-top:-6px;align-items:baseline}
 .subnav span{color:var(--muted)}
 /* circuit drawings at their drawn size (the frame scrolls) */
@@ -188,7 +188,7 @@ details.ref>.tablewrap{margin-left:0;margin-right:0;border-left:0;border-right:0
 footer .layout{padding-block:18px 28px}
 footer .layout>div{max-width:var(--measure)}
 
-/* ---------- stage guides ---------- */
+/* ---------- step-by-step guides ---------- */
 .guide-top .check{margin-top:14px}
 .milestone{border-top:2px solid var(--ink);padding-top:6px;margin-top:20px}
 .milestone h2{margin-top:6px}
@@ -212,3 +212,16 @@ footer .layout>div{max-width:var(--measure)}
 .ifnot b{font-weight:600;color:var(--ink)}
 .note.refnote{border-left-color:var(--link-b)} .note.refnote b{color:var(--link-b)}
 .step-main>.fig{max-width:var(--measure)}
+
+/* front page: the numbered path and the hero picture */
+.path{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:p}
+.path li{margin:0}
+.path a{display:flex;flex-direction:column;gap:6px;height:100%;padding:16px;border:1px solid var(--rule);border-radius:6px;background:var(--raised);color:var(--ink);text-decoration:none}
+.path a:hover{border-color:var(--link-a)}
+.path .n{width:30px;height:30px;border-radius:50%;background:var(--link-b);color:#fff;font:500 .85rem var(--mono);display:grid;place-items:center}
+.path b{font-family:var(--display);font-weight:800;font-size:1.15rem;line-height:1.2}
+.path span{color:var(--muted);font-size:.92rem}
+.path small{font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-top:auto}
+@media (max-width:760px){.path{grid-template-columns:1fr}}
+.hero.fig img{width:100%;max-width:640px;display:block;border:1px solid var(--rule);border-radius:6px}
+.note.warn{border-left-color:var(--warn)} .note.warn b{color:var(--warn)}

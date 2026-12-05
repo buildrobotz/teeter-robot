@@ -1,9 +1,9 @@
-"""One printable page (US Letter, landscape) with every stage 1 connection: milestone A, no wheel sensor.
+"""One printable page (US Letter, landscape) with every Teeter connection.
 
     python docs/tools/gen_wiring_page.py        -> docs/wiring_page.pdf, .svg, .png
 
 The circuit is the one in docs/electronics.md (wire ids W1..W27 are the same). This page only redraws it so it
-can be followed with a soldering iron in one hand. Nothing here has been built."""
+can be followed with a soldering iron in one hand."""
 import os
 import matplotlib
 matplotlib.use('Agg')
@@ -104,10 +104,10 @@ def draw():
     fig = plt.figure(figsize=(PW / 25.4, PH / 25.4))
     ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, PW); ax.set_ylim(0, PH); ax.axis('off')
     T = lambda x, y, s, **k: ax.text(x, y, s, **{**dict(ha='left', va='center', fontsize=7, color='#111', family='DejaVu Sans'), **k})
-    T(10, 207.5, 'Tailwhip stage 1: every connection on one page', fontsize=15, weight='bold')
-    T(10, 200.6, 'Milestone A (balance on the IMU). Wire ids match docs/electronics.md. Thick line = 22 AWG, thin = 26 AWG, dashed = Dupont jumper. '
+    T(10, 207.5, 'Teeter: every connection on one page', fontsize=15, weight='bold')
+    T(10, 200.6, 'Wire ids match docs/electronics.md. Thick line = 22 AWG, thin = 26 AWG, dashed = Dupont jumper. '
       'Solder in the order of the wire list; test in the order of the checklist.', fontsize=7.2, color='#444')
-    T(PW - 10, 207.5, 'tailwhip.buildrobotz.com/stage1', fontsize=8, ha='right', color='#666')
+    T(PW - 10, 207.5, 'teeter.buildrobotz.com', fontsize=8, ha='right', color='#666')
     # wires first, blocks on top
     for wid, pts in ROUTES.items():
         f, t, c, g, _ = WIRES[wid]
@@ -185,7 +185,7 @@ def draw():
         T(x0 + 6.1, yy - 3.1, expect, fontsize=5.5, color='#333')
         yy -= 7.45
     T(10, 4.6, 'Snap-together body: ESP32 and GY-521 go on the back of the spine; BMS, fuse, switch, JB, MX1508 and Mini360 ride on the battery case. '
-      'Designed and simulated, not built: check every step with a meter. Never short the cells.', fontsize=5.8, color='#444')
+      'Check every step with a meter before you go on to the next. Never short the cells.', fontsize=5.8, color='#444')
     for ext in ('pdf', 'svg', 'png'):
         fig.savefig(f'{OUT}.{ext}', dpi=200)
     print('wrote', os.path.normpath(OUT) + '.{pdf,svg,png}')

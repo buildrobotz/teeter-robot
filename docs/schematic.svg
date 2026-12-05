@@ -1,7 +1,7 @@
 <svg xmlns='http://www.w3.org/2000/svg' width='1700' height='1330' viewBox='0 0 1700 1330' font-family='Helvetica Neue, Helvetica, Arial, sans-serif'>
-<title>Tailwhip stage 1 schematic</title>
+<title>Teeter schematic</title>
 <rect x='1' y='1' width='1698' height='1328' rx='14' fill='#ffffff' stroke='#c9ced8'/>
-<text x='30.0' y='40.0' font-size='18' text-anchor='start' font-weight='bold' fill='#1d2433'>Tailwhip stage 1: full schematic. Every pin of every board, by the name printed on the board.</text>
+<text x='30.0' y='40.0' font-size='18' text-anchor='start' font-weight='bold' fill='#1d2433'>Teeter: full schematic. Every pin of every board, by the name printed on the board.</text>
 <text x='30.0' y='64.0' font-size='12' text-anchor='start' font-weight='normal' fill='#5b6475'>Lines are connections. Every ground symbol is the same net, GND = BMS P-. Grey pins and "nc" are not connected. Wire ids (W..) match the wire list and wiring.svg.</text>
 <line x1='80.0' y1='170.0' x2='80.0' y2='205.0' stroke='#1d2433' stroke-width='1.6' stroke-linecap='round'/>
 <line x1='64.0' y1='205.0' x2='96.0' y2='205.0' stroke='#1d2433' stroke-width='2.6' stroke-linecap='round'/>
@@ -426,7 +426,7 @@
 <polyline points='936.0,680.0 942.0,672.0 984.0,672.0 984.0,688.0 942.0,688.0 936.0,680.0' fill='#eef3fd' stroke='#2a62d0' stroke-width='1.2' stroke-linejoin='round' stroke-linecap='round'/>
 <text x='946.0' y='684.0' font-size='10' text-anchor='start' font-weight='normal' fill='#1b3f8f'>IR_D0</text>
 <rect x='30.0' y='905.0' width='556.0' height='300.0' rx='6' fill='none' stroke='#1d2433' stroke-width='1.8' stroke-dasharray='6 4'/>
-<text x='42.0' y='925.0' font-size='12' text-anchor='start' font-weight='bold' fill='#1d2433'>Milestone B: wheel sensor. Leave all of this out for milestone A.</text>
+<text x='42.0' y='925.0' font-size='12' text-anchor='start' font-weight='bold' fill='#1d2433'>Optional wheel sensor. Not fitted on the snap body.</text>
 <text x='42.0' y='942.0' font-size='10' text-anchor='start' font-weight='normal' fill='#5b6475'>U8 (bare TCRT5000, clip under the core) reads the left-wheel ring; U7 (its module) on the back of the core.</text>
 <rect x='245.0' y='965.0' width='30.0' height='100.0' rx='6' fill='#fff' stroke='#1d2433' stroke-width='1.8'/>
 <text x='260.0' y='958.0' font-size='12' text-anchor='middle' font-weight='bold' fill='#1d2433'>K3</text>

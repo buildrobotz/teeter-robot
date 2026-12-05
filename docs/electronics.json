@@ -1,5 +1,5 @@
 {
- "_about": "Tailwhip stage 1 electronics, generated with schematic.svg and wiring.svg by stage1/docs/tools/gen_electronics.py. AI-generated, designed and simulated, not built: every number is [D] datasheet, [E] estimate, [C] chosen, or [S] from sim.py.",
+ "_about": "Teeter electronics, generated with schematic.svg by docs/tools/gen_electronics.py. Every number is [D] datasheet, [E] estimate, [C] chosen, or [S] from sim.py.",
  "parts": {
   "BT1": {
    "description": "2 x 18650 Li-ion, unprotected, genuine high-drain, matched pair, in a 2S series holder with leads",
@@ -10,7 +10,7 @@
    "value": "BMS"
   },
   "J1": {
-   "description": "DC 5.5 x 2.1 mm female jack, pigtail: charge input (8.4 V CC/CV charger only), tied in front of the robot-left flange",
+   "description": "DC 5.5 x 2.1 mm female jack, pigtail: charge input (8.4 V CC/CV charger only)",
    "value": "charge"
   },
   "F1": {
@@ -26,7 +26,7 @@
    "value": "XH"
   },
   "JB": {
-   "description": "Junction board: perfboard 8 x 5 holes, cut to about 21 x 13 mm, on rails on the mast front, robot-right (-y) side",
+   "description": "Junction board: perfboard 8 x 5 holes, cut to about 21 x 13 mm, stuck to the front of the battery case",
    "value": ""
   },
   "R1": {
@@ -62,19 +62,19 @@
    "value": "5.0 V"
   },
   "U5": {
-   "description": "ESP32 DevKitC, 38-pin, ESP32-WROOM-32 (classic), on the back of the mast",
+   "description": "ESP32 DevKitC, 38-pin, ESP32-WROOM-32 (classic), tied to its four pads on the spine",
    "value": ""
   },
   "U6": {
-   "description": "GY-521 MPU-6050 breakout, 2 mm off the front of the core on two M2.5 screws, address 0x68",
+   "description": "GY-521 MPU-6050 breakout, on two pegs on the spine beside the ESP32, one zip tie, address 0x68",
    "value": ""
   },
   "K1": {
-   "description": "JST-XH 2-pin wire-to-wire pair: the motor plug, tied to the back of the core",
+   "description": "JST-XH 2-pin wire-to-wire pair: the motor plug",
    "value": "XH"
   },
   "C3": {
-   "description": "100 nF ceramic, 50 V, across the motor tabs, in the pocket above the can (brush noise)",
+   "description": "100 nF ceramic, 50 V, across the motor tabs (brush noise)",
    "value": "100n"
   },
   "M1": {
@@ -82,27 +82,27 @@
    "value": ""
   },
   "U7": {
-   "description": "Milestone B. TCRT5000 module (LM393 comparator, trimmer, LEDs; D0 digital out) on rails on the back of the core, its sensor removed",
+   "description": "Wheel sensor (optional). TCRT5000 module (LM393 comparator, trimmer, LEDs; D0 digital out) on rails on the back of the core, its sensor removed",
    "value": ""
   },
   "U8": {
-   "description": "Milestone B. The module's TCRT5000 sensor, desoldered and moved to the clip under the core, on a 60 mm 4-wire pigtail",
+   "description": "Wheel sensor (optional). The module's TCRT5000 sensor, desoldered and moved to the clip under the core, on a 60 mm 4-wire pigtail",
    "value": ""
   },
   "C5": {
-   "description": "Milestone B. 10 nF ceramic across the module's detector pads (C to E): filters noise picked up on the pigtail",
+   "description": "Wheel sensor (optional). 10 nF ceramic across the module's detector pads (C to E): filters noise picked up on the pigtail",
    "value": "10n"
   },
   "K3": {
-   "description": "Milestone B. JST-XH 3-pin wire-to-wire pair: the wheel-sensor plug, just above the module",
+   "description": "Wheel sensor (optional). JST-XH 3-pin wire-to-wire pair: the wheel-sensor plug, just above the module",
    "value": "XH"
   },
   "R5": {
-   "description": "Milestone B. 100 k pull-down on IR_D0, soldered across K3 pins 3 and 2 on the robot side, in heat-shrink",
+   "description": "Wheel sensor (optional). 100 k pull-down on IR_D0, soldered across K3 pins 3 and 2 on the robot side, in heat-shrink",
    "value": "100k"
   },
   "C4": {
-   "description": "Milestone B. 10 nF ceramic on IR_D0, beside R5 (with the module pull-up: ~0.1 ms low-pass)",
+   "description": "Wheel sensor (optional). 10 nF ceramic on IR_D0, beside R5 (with the module pull-up: ~0.1 ms low-pass)",
    "value": "10n"
   }
  },
@@ -454,7 +454,7 @@
     "key": "IO34",
     "label": "IO34",
     "net": "IR_D0",
-    "note": "milestone B: TCRT5000 D0, input only, no internal pulls: R5 pull-down"
+    "note": "optional wheel sensor: TCRT5000 D0, input only, no internal pulls: R5 pull-down"
    },
    {
     "key": "IO35",
@@ -1054,7 +1054,7 @@
    "label": "IO34",
    "gpio": 34,
    "net": "IR_D0",
-   "note": "milestone B: TCRT5000 D0, input only, no internal pulls: R5 pull-down"
+   "note": "optional wheel sensor: TCRT5000 D0, input only, no internal pulls: R5 pull-down"
   },
   {
    "row": "A",
@@ -2202,7 +2202,7 @@
   }
  ],
  "firmware": {
-  "file": "stage1/firmware/stage1_balance/stage1_balance.ino",
+  "file": "firmware/teeter_balance/teeter_balance.ino",
   "PIN_M1": 25,
   "PIN_M2": 26,
   "PIN_SDA": 21,
@@ -2221,8 +2221,8 @@
    "PIN_IR": true
   }
  },
- "milestone_b": {
-  "about": "Wheel sensor, added after the robot balances on the IMU alone (milestone A). Leave these out for milestone A.",
+ "wheel_sensor": {
+  "about": "Optional wheel sensor. The firmware can read it; the snap body has no mount for it (archive/wheel-sensor/).",
   "parts": [
    "C4",
    "C5",
@@ -2326,7 +2326,7 @@
    "source": "[E] (6 V + 6 V back-EMF) / 4 ohm, tens of ms"
   },
   {
-   "load": "Milestone B: TCRT5000 module (IR LED, LM393, two LEDs)",
+   "load": "Wheel sensor (optional): TCRT5000 module (IR LED, LM393, two LEDs)",
    "rail": "3V3",
    "typical_A": 0.02,
    "peak_A": 0.025,

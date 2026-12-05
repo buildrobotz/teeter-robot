@@ -1,11 +1,11 @@
-# Stage 1: a learned policy in place of the PID
+# A learned policy in place of the PID
 
 > **Trained and tested in simulation only.** The policy has not driven the real robot. The simulator's motor
 > numbers are estimates, and the one comparison there is says they are off: the gains tuned by hand on the real
 > robot balance it well, and the same gains balance only a minority of the simulated robots (see `evaluate.py`).
 > Run the policy in shadow first (below) and fit the simulator to logs before trusting it.
 
-The stage 1 balancer normally runs a PID. This folder trains a small neural network to do the PID's job: read the
+Teeter normally balances on a PID. This folder trains a small neural network to do the PID's job: read the
 same numbers the firmware already has, 100 times a second, and output the motor command. It also takes the drive
 target, so it balances and rolls forward or back.
 
@@ -15,14 +15,14 @@ target, so it balances and rolls forward or back.
 |---|---|
 | `plant.py` | The robot as physics: MuJoCo body, TT motor, gearbox slack, IMU noise, one firmware tick per call. It is `../sim.py`'s rollout cut loose from the PID. `python plant.py` checks it against `sim.py` (same wobble and drift to the third decimal). Uses the snap body (`../out/snap/model.json`). |
 | `env.py` | The training environment. Every episode is a different robot: mass, centre of mass, motor strength and speed, dead zone, gearbox slack, battery voltage, IMU tilt. It is shoved at random and given drive targets. |
-| `train.py` | PPO, about 20 minutes for 8 M steps on a 10-core laptop. Writes `policies/stage1.zip`. |
+| `train.py` | PPO, about 20 minutes for 8 M steps on a 10-core laptop. Writes `policies/teeter.zip`. |
 | `evaluate.py` | The policy against two PIDs (the simulator's gains, and the gains tuned on the real robot) on the same 60 random robots. Writes `../out/rl_eval.json`. |
-| `export_policy.py` | Turns the policy into `../firmware/stage1_web/policy.h` and checks the numbers match. |
+| `export_policy.py` | Turns the policy into `../firmware/teeter_web/policy.h` and checks the numbers match. |
 | `fit.py` | Takes logs of the real robot standing on the PID and narrows the ranges `env.py` randomises over. |
 
 ## Where it stands (2026-12-04)
 
-`policies/stage1.zip`: 8 M steps, then 4 M more with a heavier penalty on command jumps. On 60 random simulated
+`policies/teeter.zip`: 8 M steps, then 4 M more with a heavier penalty on command jumps. On 60 random simulated
 robots (`evaluate.py`, full table in `../out/rl_eval.json`):
 
 | Test | Policy | PID, simulator's gains | PID, gains tuned on the robot |
@@ -44,7 +44,7 @@ Six numbers, computed in the firmware by the same lines `env.py` uses, three tim
 
 1. pitch from the filter, minus trim
 2. pitch rate from the gyro
-3. wheel speed from the motor model (there is no wheel sensor in milestone A)
+3. wheel speed from the motor model (there is no wheel sensor)
 4. position: that speed minus the drive target, added up
 5. the drive target
 6. the command it sent last step
@@ -53,19 +53,21 @@ One output: the motor command, -1 to 1. The network is two layers of 64, about 5
 
 ## The loop
 
+From this folder, with the packages in `../requirements.txt` installed:
+
 ```bash
-~/.venvs/ouroboros/bin/python train.py
+python train.py
 ```
 
 ```bash
-~/.venvs/ouroboros/bin/python evaluate.py
+python evaluate.py
 ```
 
 ```bash
-~/.venvs/ouroboros/bin/python export_policy.py
+python export_policy.py
 ```
 
-Then flash `firmware/stage1_web`. On the page:
+Then flash `firmware/teeter_web`. On the page:
 
 1. Balance on the PID as usual. The plot now has a third, dashed line: what the policy would have commanded.
    It should move with the PID's line, the same way at the same time. If it sits at the rail, or moves opposite,
@@ -76,10 +78,10 @@ Then flash `firmware/stage1_web`. On the page:
 ## Fitting the simulator to the robot
 
 While the robot stands on the PID, left alone, download a log (the page's CSV button, or
-`curl -o stand1.csv http://tailwhip.local/log.csv`). Then:
+`curl -o stand1.csv http://teeter.local/log.csv`). Then:
 
 ```bash
-~/.venvs/ouroboros/bin/python fit.py stand1.csv
+python fit.py stand1.csv
 ```
 
 It measures how much the pitch wobbles, how hard the motor works and how fast the back-and-forth is, runs the
@@ -87,7 +89,7 @@ same PID with the same gains on a few thousand random simulated robots, and keep
 the log. Their spread becomes the new training range (`../out/fit.json`). Then continue training inside it:
 
 ```bash
-~/.venvs/ouroboros/bin/python train.py --init policies/stage1.zip --steps 4000000
+python train.py --init policies/teeter.zip --steps 4000000
 ```
 
 One standing log narrows only one or two parameters (in a test on a made-up robot: motor strength to half its

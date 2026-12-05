@@ -1,12 +1,12 @@
-"""Offscreen MuJoCo renders for the stage 1 CAD (same look as cad/export.py)."""
+"""Offscreen MuJoCo renders of the CAD, for the pictures snap.py writes."""
 import os, sys, shutil, tempfile
 from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image, ImageDraw
 import mujoco
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cad'))
-import tailwhip as W
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cadlib as W
 
 MATT = dict(spec=0.15, shin=0.2)
 

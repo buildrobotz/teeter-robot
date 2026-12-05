@@ -1,6 +1,6 @@
-"""Stage 1 balancer as a gymnasium environment: a policy takes the PID's place, 100 times a second.
+"""Teeter as a gymnasium environment: a policy takes the PID's place, 100 times a second.
 
-The policy sees only what the firmware already has, computed by the same lines (stage1_web.ino, "policy" section):
+The policy sees only what the firmware already has, computed by the same lines (teeter_web.ino, "policy" section):
   th      pitch from the complementary filter, minus trim (rad)
   rate    pitch rate from the gyro (rad/s)
   pv      wheel speed from the motor model: the applied command x 21 rad/s x wheel radius, lagged 80 ms (m/s)
@@ -10,7 +10,7 @@ The policy sees only what the firmware already has, computed by the same lines (
 Three steps stacked, newest first: 3 x 6 = 18 inputs. One output: the motor command, -1..1, straight to drive()
 (no dead-zone step added: the policy learns the dead zone).
 
-No wheel sensor (milestone A). Physics, motor, gearbox slack and IMU noise: plant.py, which is sim.py's rollout().
+No wheel sensor. Physics, motor, gearbox slack and IMU noise: plant.py, which is sim.py's rollout().
 Every episode is a different robot (rand_robot). Until the robot has been measured the ranges are wide on purpose;
 fit.py narrows them from logs (out/fit.json).
 """
@@ -18,7 +18,7 @@ import os, json
 import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
-from plant import Plant, TICK, FALL, SNAP, STAGE1, S
+from plant import Plant, TICK, FALL, SNAP, ROOT, S
 
 DECIM = 4                                   # policy every 4 ticks: 100 Hz
 FRAME, STACK = 6, 3
@@ -27,9 +27,9 @@ W_MODEL, R_WHEEL = 21.0, 0.0325             # the policy's motor model is fixed:
 DRIVE_ACC, DRIVE_MAX = 0.30, 0.40
 W_SMOOTH = 3.0                              # reward lost per (change in command)^2: bang-bang survives in sim and hammers the gearbox
 SCALE = np.array([1.0, 1 / 5.0, 1 / 0.5, 1 / 0.25, 1 / 0.3, 1.0], np.float32)
-FIT = os.path.join(STAGE1, 'out', 'fit.json')
+FIT = os.path.join(ROOT, 'out', 'fit.json')
 
-# [lo, hi] per episode. Mass and centre of mass span the snap body as designed (208 g) up to the core body (306 g):
+# [lo, hi] per episode. Mass and centre of mass span the snap body as designed (208 g) up to the clamshell body sim.py uses (306 g):
 # the robot as built has not been weighed. v_full: volts at u = 1; 6 with the battery divider, 6 / 7.4 x pack without.
 RANGES = dict(mass=(0.75, 1.50), com_dz=(-0.020, 0.020), com_dx=(-0.005, 0.005), mu=(0.4, 1.0), stall=(0.045, 0.140),
               w0=(15.0, 30.0), deadzone=(0.0, 0.14), backlash_deg=(2.0, 9.0), motor_tau=(0.008, 0.030),
@@ -51,7 +51,7 @@ def rand_robot(rng, R=None):
 
 
 class Firmware:
-    """The firmware's filter and the policy's inputs, tick by tick. Mirrors stage1_web.ino line for line."""
+    """The firmware's filter and the policy's inputs, tick by tick. Mirrors teeter_web.ino line for line."""
     def reset(self, pitch0):
         self.pitch = pitch0; self.rate = 0.0; self.pv = 0.0; self.px = 0.0; self.vref = 0.0; self.vtarget = 0.0
         self.frames = None
@@ -69,7 +69,7 @@ class Firmware:
         return np.concatenate(self.frames)
 
 
-class Stage1Env(gym.Env):
+class TeeterEnv(gym.Env):
     metadata = {'render_modes': []}
 
     def __init__(self, randomize=True, seed=None, horizon=1000, model_path=SNAP, drive=True, shoves=True):

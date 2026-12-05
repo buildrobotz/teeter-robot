@@ -1,0 +1,12 @@
+# Python tools for Teeter: the body generator, the simulator, reinforcement learning and the website.
+# Versions are the ones the repository was last run with (Python 3.11).
+numpy>=2.4
+manifold3d
+mujoco>=4.0
+gymnasium>=1.4
+stable-baselines3>=2.9
+torch>=2.15
+tensorboard>=2.21
+matplotlib>=3.11
+pillow>=13.0
+markdown>=3.11

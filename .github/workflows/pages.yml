@@ -1,5 +1,7 @@
-# Publishes the prebuilt website in site/dist/ to GitHub Pages on every push to main.
-# Rebuild locally first (python site/build_site.py) and commit site/dist/.
+# Publishes Teeter's prebuilt website in site/dist/ to GitHub Pages on every push to main that changes it.
+# Rebuild locally first (python site/build_site.py, sources in guide/) and commit site/dist/.
+# Every link in the site is relative, so it works at https://buildrobotz.github.io/teeter-robot/ and, once DNS
+# and the Pages custom domain are set, at https://teeter.buildrobotz.com.
 name: Publish website
 on:
   push:
