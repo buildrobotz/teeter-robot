@@ -12,7 +12,7 @@ fact: plastic = out/snap/design.md: printed (\d+ g)
 fact: height = out/snap/design.md: (\d+) mm tall
 fact: hz = firmware/teeter_web/teeter_web.ino: TICK_US = \d+;\s+// (\d+ Hz)
 ---
-![Teeter: battery case on one side of the spine, the ESP32 and IMU on the other](out/snap/render_snap.png@0,0,1100,900)
+[[hero media/teeter_balancing.mp4 | media/teeter_balancing.jpg | out/snap/teeter.glb | Teeter balancing on its PID.]]
 
 Teeter stands on two wheels that share one motor shaft. It falls over unless a control loop keeps driving the wheels under it, so it is a good first robot for learning how sensing, control and learning fit together.
 

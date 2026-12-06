@@ -344,6 +344,21 @@ def directive(pg, kind, args, tokens):
     if kind == 'stl':
         items = [(f.name, copy_file(f, f'models/{f.name}'), True) for f in files(a[0])]
         return f'<p class="files">{btns(items)}</p>' if items else ''
+    if kind == 'hero':
+        # [[hero video.mp4 | poster.jpg | model.glb | video caption]]: the front page's opening. The robot in motion
+        # (a clip of the real robot when there is one, an animation until then) beside a 3D view the reader can turn.
+        vid, poster, model = (ROOT / a[0], ROOT / a[1], ROOT / a[2])
+        for f in (vid, poster, model):
+            if not f.exists():
+                problem(f'hero: {f.relative_to(ROOT)} missing'); return ''
+        v = copy_file(vid, f'assets/video/{vid.name}'); pj = copy_file(poster, f'assets/video/{poster.name}')
+        models = [dict(label=ROBOT, file=copy_file(model, f'models/{model.name}'))]
+        cap = html.escape(a[3]) if len(a) > 3 else ''
+        return ('<section class="wide hero2"><figure class="hero"><video src="' + v + '" poster="' + pj + '" autoplay muted loop playsinline controls preload="metadata"></video>'
+                f'<figcaption>{cap}</figcaption></figure>'
+                '<figure class="hero"><div class="viewer" data-models=\'' + json.dumps(models) + '\'><canvas class="view"></canvas>'
+                '<span class="hint">drag to turn · scroll to zoom</span></div><div class="bar vbar" hidden></div>'
+                f'<figcaption>The design in 3D. Drag to turn it.</figcaption></figure></section>')
     if kind == 'viewer':
         fs = [f for f in files(a[0]) if f.suffix in ('.stl', '.glb')]
         models = [dict(label=f.stem.replace('_', ' '), file=copy_file(f, f'models/{f.name}'), color=COLORS[i % len(COLORS)]) for i, f in enumerate(fs)]

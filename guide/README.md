@@ -44,6 +44,8 @@ The body:
 - `![caption](path)` on its own line is the step's picture. `path | other` gives a fallback; `path@x0,y0,x1,y1`
   crops a region (pixels) out of a larger picture.
 - Directives, each on its own line:
+  - `[[hero video.mp4 | poster.jpg | model.glb | caption]]` the front page's opening: the robot in motion beside a 3D
+    view the reader can turn. Use a clip of the real robot when there is one, an animation until then
   - `[[facts Label=value | Label=value]]` a row of key facts
   - `[[status README.md | Title]]` the `**Status:**` paragraph of that file, in a box
   - `[[warning Title | text]]` a box for something the reader must not miss

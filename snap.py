@@ -13,7 +13,7 @@ No crash arms, no battery tray, no encoder ring or wheel sensor in this version.
 the Adafruit 3777 drawing. They have not been measured on a motor: check the MEASURE block against yours.
 
 Run:  python snap.py   (--no-render skips the pictures). Writes out/snap/: print/*.stl, design.md, model.json
-(read by rl/plant.py) and render_snap.png."""
+(read by rl/plant.py), teeter.glb (the assembled robot for the website's 3D view) and render_snap.png."""
 import os, sys, json
 import numpy as np
 from manifold3d import Manifold, CrossSection
@@ -430,7 +430,25 @@ def renders(its):
         sheet.paste(im, ((n % 2) * 1100, (n // 2) * 900))
     sheet.save(os.path.join(OUT, 'render_snap.png'))
 
+def export_glb(its, path=os.path.join(OUT, 'teeter.glb')):
+    """The assembled robot, standing on its wheels, one coloured mesh per part: the 3D view on the website.
+    glTF is Y-up, so (x, y, z) is written as (x, z, -y)."""
+    import trimesh
+    sc = trimesh.Scene()
+    for i in its:
+        if i.solid is None:
+            continue
+        v, t = W.mesh_np(i.solid.translate([0, 0, R]))
+        m = trimesh.Trimesh(v[:, [0, 2, 1]] * [1, 1, -1], t, process=False)
+        dark = i.name.startswith('tyre')
+        m.visual = trimesh.visual.TextureVisuals(material=trimesh.visual.material.PBRMaterial(
+            name=i.name, baseColorFactor=[*i.colour, 1.0], roughnessFactor=0.9 if dark else 0.7, metallicFactor=0.05))
+        sc.add_geometry(m, node_name=i.name, geom_name=i.name)
+    sc.export(path)
+    return path
+
 if __name__ == '__main__':
     its = analyse()
+    export_glb(its)
     if '--no-render' not in sys.argv:
         renders(its)
